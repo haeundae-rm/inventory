@@ -108,8 +108,10 @@ export function setupAdmin(ctx) {
     h += '<div class="acard"><h2>' + esc(r.title) + ' · ' + r.status + '</h2><div class="s">조사일 ' + fmtDate(r.day) + '. 조사가 끝나면 → <b>사우나 결산</b> 확인 → <b>사우나 구매신청서</b> 작성·인쇄 → <b>조사 마감</b> 순서로 해 주세요.<br>' +
       '마감하면 근무자 휴대폰에서 숫자를 더 못 바꾸고, 이번 재고가 다음 달 \'전월이월\'로 넘어가요.</div><div class="tools">' +
       (r.status === '진행' ? '<button class="btn" data-close-round="1">조사 마감</button>' : '<button class="btn ghost" data-reopen="1">마감 풀기 (다시 진행)</button>') + '</div></div>';
-    if (errs.length) h += '<details class="acard"><summary>📵 휴대폰 오류 ' + errs.length + '건</summary><table class="t"><tr><th>시각</th><th>이름</th><th>어디</th><th>내용</th></tr>' +
-      errs.slice(0, 20).map(e => '<tr><td>' + esc(e.day || '') + ' ' + (e.at ? new Date(e.at).toTimeString().slice(0, 5) : '') + '</td><td>' + esc(e.name) + '</td><td>' + esc(e.where) + '</td><td class="sm">' + esc(e.msg) + '</td></tr>').join('') + '</table></details>';
+    if (errs.length) h += '<details class="acard"><summary>📵 휴대폰 오류 ' + errs.length + '건</summary>' +
+      '<div class="tools"><button class="btn ghost" data-clear-errs="1">오류 기록 모두 지우기</button><span class="s">다 확인했으면 지워 주세요. 새로 생기면 다시 나와요.</span></div>' +
+      '<table class="t"><tr><th>시각</th><th>이름</th><th>버전</th><th>어디</th><th>내용</th></tr>' +
+      errs.slice(0, 20).map(e => '<tr><td>' + esc(e.day || '') + ' ' + (e.at ? new Date(e.at).toTimeString().slice(0, 5) : '') + '</td><td>' + esc(e.name) + '</td><td class="sm">' + esc(e.ver || '') + '</td><td>' + esc(e.where) + '</td><td class="sm">' + esc(e.msg) + '</td></tr>').join('') + '</table></details>';
     return h;
   }
 
@@ -253,6 +255,12 @@ export function setupAdmin(ctx) {
       if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = left ? '안 센 품목 ' + left + '개 — 그래도 마감 (한 번 더 누르기)' : '정말 마감할까요? (한 번 더 누르기)'; t.classList.add('red'); return; }
       const final = {}; Object.keys(cnt).forEach(k => { if (cnt[k].qty !== null && cnt[k].qty !== undefined) final[k] = cnt[k].qty; });
       w(S.patch('inv_rounds/' + r.id, { status: '마감', final, closedAt: S.SERVER_TIME, closedBy: ctx.who() }), '마감했어요');
+      return;
+    }
+    if (d.clearErrs) {
+      if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = '오류 ' + errs.length + '건 정말 지울까요? (한 번 더 누르기)'; t.classList.add('red'); return; }
+      const n = errs.length;
+      w(Promise.all(errs.map(e => S.del('inv_errors/' + e.id))), '오류 기록 ' + n + '건을 지웠어요');
       return;
     }
     if (d.reopen && r) { w(S.patch('inv_rounds/' + r.id, { status: '진행' }), '다시 진행으로 바꿨어요'); return; }
