@@ -5,7 +5,7 @@ import { WAREHOUSES, SAUNA_GROUPS } from './items.js';
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2026.12.05-1';
+const APP_VER = '2026.12.10-1';
 const PARTS = ['객실', '사우나', '사무실'];   // 사무실: 11/9 신설 (품목은 관리자가 '품목 · 창고'에서 넣음)
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -14,6 +14,8 @@ const ADMINS = [
 ];
 
 // ---------- 상태
+// ?embed=settle|buy : '객실/사우나 수불서' 앱(허브) 안에 끼워 쓰는 사우나 결산 · 구매신청서 (2026-12-10). 관리자 로그인만 · 머리 · 근무자 화면 없음
+const EMBED = (v => (v === 'settle' || v === 'buy' ? v : null))(new URLSearchParams(location.search).get('embed'));
 let user = null, isAdm = false, mode = 'worker';           // mode: worker / admin
 let items = [], itemsReady = false, rounds = [], roundsReady = false;
 let name = lsGet('inv_name') || '', part = null, wh = null, screen = 'home', filter = 'all';
@@ -63,7 +65,7 @@ S.onUser(u => {
   subs.forEach(f => f()); subs = [];
   if (!u) { S.signInAnon().catch(e => { $('#main').innerHTML = '<div class="notice"><strong>연결하지 못했어요.</strong><br>' + esc(errText(e)) + '<br>인터넷을 확인하고 다시 열어 주세요.</div>'; }); return; }
   isAdm = !u.anon && ADMINS.some(a => a.uid === u.uid);
-  if (isAdm && lsGet('inv_mode') !== 'worker') mode = 'admin'; else mode = 'worker';
+  if (isAdm && (EMBED || lsGet('inv_mode') !== 'worker')) mode = 'admin'; else mode = 'worker';
   const lost = e => { report('읽기', (e && e.code || '') + ' ' + (e && e.message || e)); };
   subs.push(S.listenQuery('inv_items', null, docs => { items = docs.map(d => Object.assign({ id: d.id }, d.data)); itemsReady = true; update(); }, lost));
   subs.push(S.listenQuery('inv_rounds', null, docs => { rounds = docs.map(d => Object.assign({ id: d.id }, d.data)); roundsReady = true; update(); }, lost));
@@ -121,6 +123,7 @@ function update() {
 function typing() { const a = document.activeElement; return !!(a && a.matches && a.matches('#main input:not([type=checkbox]):not([type=date])')); }
 function render() {
   renderLater = false; savePos();
+  if (EMBED && !(user && isAdm)) { document.body.classList.add('adm'); $('#top').innerHTML = ''; $('#main').innerHTML = '<div class="notice"><strong>' + (user ? '소장 · 부소장 계정으로만 볼 수 있어요.' : '불러오는 중이에요…') + '</strong>' + (user ? '<br>수불서 앱에서 로그인한 뒤 새로고침해 주세요.' : '') + '</div>'; return; }
   if (mode === 'admin' && isAdm) { document.body.classList.add('adm'); $('#top').innerHTML = ''; ADM.render($('#main')); drawBands(); return; }
   document.body.classList.remove('adm');
   const r = openRound();
@@ -418,8 +421,15 @@ const ADM = setupAdmin({
   items: () => items, rounds: () => rounds, user: () => user,
   who: () => (ADMINS.filter(a => user && a.uid === user.uid)[0] || {}).label || '',
   redraw: () => { if (mode === 'admin' && isAdm) { if (typing()) { renderLater = true; return; } const y = window.scrollY; render(); window.scrollTo(0, y); } },
-  ver: APP_VER, rep: REP
+  ver: APP_VER, rep: REP, embed: EMBED
 });
+window.__invAdm = ADM;   // 시험용 (탭 바꾸기)
+// 끼운 화면: 높이를 수불서 앱에 알려 줌 → 안쪽 스크롤 없이
+if (EMBED) {
+  document.body.classList.add('embed');
+  const tell = () => { try { parent.postMessage({ invH: document.documentElement.scrollHeight }, location.origin); } catch (e) {} };
+  try { new ResizeObserver(tell).observe(document.body); } catch (e) {} setInterval(tell, 1500);
+}
 
 // ---------- 연결 상태 · 새 버전
 window.addEventListener('online', update); window.addEventListener('offline', update);
