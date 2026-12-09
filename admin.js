@@ -3,14 +3,18 @@
 // 탭: 진행 현황 · 사우나 결산 · 사우나 구매신청서 · 객실 조사표 · 품목 · 창고 · 회차
 import { seedItems } from './items.js';
 
-const TABS = [['prog', '진행 현황'], ['settle', '사우나 결산'], ['buy', '사우나 구매신청서'], ['room', '객실 조사표'], ['office', '사무실 조사표'], ['repair', '가구 보수'], ['items', '품목 · 창고'], ['rounds', '회차']];
+// 사우나 결산 · 사우나 구매신청서는 2026-12-10 '객실/사우나 수불서' 앱(허브 hub/subul › 사우나)으로 옮김 — 거기서 이 화면을 ?embed=settle|buy 로 끼워 씀
+const TABS = [['prog', '진행 현황'], ['room', '객실 조사표'], ['office', '사무실 조사표'], ['repair', '가구 보수'], ['items', '품목 · 창고'], ['rounds', '회차']];
+const HUB_SUBUL = '../hub/subul/';   // 수불서 앱 주소 (같은 github.io)
+const hubLink = (k, t) => '<a class="btn" href="' + HUB_SUBUL + '#inv-' + k + '" target="_top">' + t + '</a>';
 const ST = { g: '긴급', y: '입고 완료', r: '미입고' };
 const ST_FILL = { g: '92D050', y: 'FFF200', r: 'FF7B7B', gray: 'D9D9D9' };
 const EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 
 export function setupAdmin(ctx) {
   const { S, esc, toast, report, seoulDate, latest, sortItems, WAREHOUSES } = ctx;
-  let tab = 'prog', sel = null, want = null, cnt = {}, cntKey = '', cntSub = null, cntReady = false, cntBy = {};
+  const EMBED = ctx.embed || null;   // 'settle' | 'buy' = 수불서 앱 안에 끼운 화면 (그 탭 하나만)
+  let tab = EMBED || 'prog', sel = null, want = null, cnt = {}, cntKey = '', cntSub = null, cntReady = false, cntBy = {};
   let buys = {}, errs = [], subs = [], seeding = false, newRound = null;
 
   function start() {
@@ -74,6 +78,13 @@ export function setupAdmin(ctx) {
   function render(main) {
     watch();
     const r = round(), rs = rounds();
+    if (EMBED) {   // 수불서 앱 안: 회차 고르기만 + 그 화면 하나
+      let e = '<header class="ahd"><div class="ahd-row"><h1>' + (EMBED === 'settle' ? '사우나 결산' : '사우나 구매신청서') + '</h1>' +
+        (rs.length ? '<select class="rsel" data-k="round" aria-label="회차">' + rs.map(x => '<option value="' + x.id + '"' + (r && x.id === r.id ? ' selected' : '') + '>' + esc(x.title) + ' · ' + x.status + '</option>').join('') + '</select>' : '') + '</div></header>';
+      if (!items().length || !r) e += '<div class="band err"><b>' + (!items().length ? '재고조사 품목이 아직 없어요.' : '재고조사 회차가 없어요.') + '</b> 재고조사 앱 관리자 화면에서 먼저 열어 주세요.<a class="btn" href="./" target="_blank">재고조사 앱 열기</a></div>';
+      e += '<div class="pane">' + (EMBED === 'settle' ? settle(r) : buy(r)) + '</div>';
+      main.innerHTML = e; return;
+    }
     let h = '<header class="ahd"><div class="ahd-row"><h1>재고조사 · 관리자</h1>' +
       (rs.length ? '<select class="rsel" data-k="round" aria-label="회차">' + rs.map(x => '<option value="' + x.id + '"' + (r && x.id === r.id ? ' selected' : '') + '>' + esc(x.title) + ' · ' + x.status + '</option>').join('') + '</select>' : '') +
       '<span class="who">' + esc(ctx.who()) + '</span><button class="lnk" data-to-worker="1">근무자 화면</button><button class="lnk" data-admin-in="1">로그아웃</button></div>' +
@@ -91,7 +102,7 @@ export function setupAdmin(ctx) {
     if (!r) return '';
     let h = '';
     const neg = live('사우나').filter(x => qty(r, x.id) !== undefined && carryOf(r, x.id).src && carryOf(r, x.id).v + inbOf(r, x.id).v - qty(r, x.id) < 0);
-    if (neg.length) h += '<div class="band err"><b>사우나 결산 확인 필요 ' + neg.length + '건</b> — 조사 재고가 (전월이월 + 입고)보다 많아요: ' + neg.map(x => esc(x.name)).join(', ') + '<button data-tab="settle">결산 보기</button></div>';
+    if (neg.length) h += '<div class="band err"><b>사우나 결산 확인 필요 ' + neg.length + '건</b> — 조사 재고가 (전월이월 + 입고)보다 많아요: ' + neg.map(x => esc(x.name)).join(', ') + '' + hubLink('settle', '결산 보기 (수불서 앱)') + '</div>';
     const card = (p, sub, extra) => {
       const L = live(p), d = L.filter(x => qty(r, x.id) !== undefined).length, t = L.length;
       const by = cntBy[p] ? Object.keys(cntBy[p]) : [];
@@ -105,9 +116,9 @@ export function setupAdmin(ctx) {
       return l.length ? '<div class="whrow"><span>' + esc(w.name) + '</span><div class="meter"><i class="' + (d === l.length ? 'full' : '') + '" style="width:' + d / l.length * 100 + '%"></i></div><span class="num">' + d + '/' + l.length + '</span></div>' : ''; }).join('')) +
       card('사우나', '사우나 근무자 · 월말 1회') +
       (live('사무실').length ? card('사무실', '사무실 · 월말 1회') : '<div class="acard"><h2>사무실 재고조사</h2><div class="s">아직 품목이 없어요. \'품목 · 창고\' 탭 맨 아래 \'사무실 품목\'에서 넣으면 근무자 첫 화면에 \'사무실 재고조사\' 버튼이 생겨요.</div><div class="tools"><button class="btn ghost" data-tab="items">품목 넣으러 가기</button></div></div>') + '</div>';
-    h += '<div class="acard"><h2>' + esc(r.title) + ' · ' + r.status + '</h2><div class="s">조사일 ' + fmtDate(r.day) + '. 조사가 끝나면 → <b>사우나 결산</b> 확인 → <b>사우나 구매신청서</b> 작성·인쇄 → <b>조사 마감</b> 순서로 해 주세요.<br>' +
+    h += '<div class="acard"><h2>' + esc(r.title) + ' · ' + r.status + '</h2><div class="s">조사일 ' + fmtDate(r.day) + '. 조사가 끝나면 → <b>사우나 결산</b> 확인 → <b>사우나 구매신청서</b> 작성·인쇄 → <b>조사 마감</b> 순서로 해 주세요. (결산 · 구매신청서는 <b>객실/사우나 수불서 › 사우나</b>로 옮겼어요)<br>' +
       '마감하면 근무자 휴대폰에서 숫자를 더 못 바꾸고, 이번 재고가 다음 달 \'전월이월\'로 넘어가요.</div><div class="tools">' +
-      (r.status === '진행' ? '<button class="btn" data-close-round="1">조사 마감</button>' : '<button class="btn ghost" data-reopen="1">마감 풀기 (다시 진행)</button>') + '</div></div>';
+      hubLink('settle', '📊 사우나 결산') + hubLink('sbuy', '🛒 사우나 구매신청서') + (r.status === '진행' ? '<button class="btn" data-close-round="1">조사 마감</button>' : '<button class="btn ghost" data-reopen="1">마감 풀기 (다시 진행)</button>') + '</div></div>';
     if (errs.length) h += '<details class="acard"><summary>📵 휴대폰 오류 ' + errs.length + '건</summary>' +
       '<div class="tools"><button class="btn ghost" data-clear-errs="1">오류 기록 모두 지우기</button><span class="s">다 확인했으면 지워 주세요. 새로 생기면 다시 나와요.</span></div>' +
       '<table class="t"><tr><th>시각</th><th>이름</th><th>버전</th><th>어디</th><th>내용</th></tr>' +
@@ -232,7 +243,7 @@ export function setupAdmin(ctx) {
   function click(t) {
     const d = t.dataset, r = round();
     if (tab === 'repair' && !d.tab && ctx.rep.adminClick(t, { print, loadXl, box, fill, cellAll })) return;
-    if (d.tab) { tab = d.tab; ctx.redraw(); window.scrollTo(0, 0); return; }
+    if (d.tab) { if (EMBED) { window.open('./', '_blank'); return; } tab = d.tab; ctx.redraw(); window.scrollTo(0, 0); return; }
     if (d.pick) { sel = d.pick; tab = 'prog'; ctx.redraw(); window.scrollTo(0, 0); return; }
     if (d.seed) {
       if (items().length || seeding) return;
@@ -379,5 +390,5 @@ export function setupAdmin(ctx) {
     } catch (e) { toast('엑셀을 만들지 못했어요: ' + (e && e.message || e)); report('엑셀', e && e.message || e); }
   }
 
-  return { start, stop, render, click, change, _test: { settleRows: r => settleRows(r), round } };
+  return { start, stop, render, click, change, _test: { settleRows: r => settleRows(r), round, tab: k => { tab = k; ctx.redraw(); } } };
 }

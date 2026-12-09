@@ -258,3 +258,11 @@ table.t tr.open td{background:#FFF8F8}
 .rbtns .mini{min-height:36px;padding:6px 12px;font-size:14px}
 .rrow.mine{border-color:#C9D9EE}
 .rrow.editing{border-color:var(--accent);background:#F2F7FF}
+
+/* 수불서 앱(허브) 안에 끼운 화면 ?embed= (2026-12-10) */
+body.embed{background:#fff}
+body.embed #top{display:none}
+body.embed main{padding-top:0}
+body.embed .ahd{background:transparent;color:var(--ink);margin:0;padding:0 0 10px;border-radius:0}
+body.embed .ahd h1{font-size:19px}
+body.embed .ahd .rsel{border:1.5px solid var(--navy)}

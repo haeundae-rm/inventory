@@ -164,7 +164,7 @@ const text = p => p.evaluate(() => document.body.innerText);
   await adm.click('[data-tab=prog]');
   ok(await waitFor(adm, () => /34 \/ 34/.test(document.body.innerText.replace(/\s+/g, ' '))), '진행 현황: 사우나 34/34');
   await shot(adm, 'a2_progress', true);
-  await adm.click('[data-tab=settle]');
+  await adm.evaluate(() => window.__invAdm._test.tab('settle'));
   ok(await waitFor(adm, () => /첫 달이라/.test(document.body.innerText)), '첫 달: 전월이월 직접 입력 안내');
   // 11월 결산 엑셀의 전월이월 · 당월입고 (탕의자 20/0, 드라이기 3/10)
   const CARRY = [30, 40, 0, 0, 32, 27, 33, 32, 28, 32, 41, 14, 1, 0, 69, 3, 23, 2, 100, 400, 2, 0, 16, 20, 9, 8, 9, 17, 0, 3];
@@ -184,7 +184,7 @@ const text = p => p.evaluate(() => document.body.innerText);
   const f1 = path.join(OUT, dl.suggestedFilename()); await dl.saveAs(f1);
   ok(fs.existsSync(f1), '결산 엑셀 내려받기: ' + dl.suggestedFilename());
 
-  await adm.click('[data-tab=buy]');
+  await adm.evaluate(() => window.__invAdm._test.tab('buy'));
   await waitFor(adm, () => document.querySelectorAll('input[data-k=bq]').length === 34);
   const BUY = { 0: 20, 1: 20, 6: 10, 7: 16, 18: 200, 19: 100 };
   for (const k of Object.keys(BUY)) { const c = adm.locator('input[data-k=bq]').nth(+k); await c.fill(String(BUY[k])); await c.press('Tab'); }
@@ -206,6 +206,19 @@ const text = p => p.evaluate(() => document.body.innerText);
   await adm.pdf({ path: path.join(OUT, '사우나_구매신청서_시험.pdf'), format: 'A4', printBackground: true, margin: { top: '8mm', bottom: '8mm', left: '8mm', right: '8mm' } });
   await adm.emulateMedia({ media: 'screen' }); await adm.evaluate(() => { document.body.classList.remove('printing'); document.getElementById('print').innerHTML = ''; });
   ok(fs.existsSync(path.join(OUT, '사우나_구매신청서_시험.pdf')), 'A4 PDF 만들어짐');
+
+  // 수불서 앱(허브)에 끼우는 화면 ?embed=buy|settle — 탭 머리 없이 그 화면만 + 높이 알림
+  ok(!(await adm.locator('nav.tabs [data-tab=settle], nav.tabs [data-tab=buy]').count()), '관리자 탭에서 사우나 결산 · 구매신청서 빠짐 (수불서 앱으로 옮김)');
+  await adm.click('[data-tab=prog]'); await sleep(300);
+  ok(await adm.locator('a[href="../hub/subul/#inv-settle"]').count() > 0, '진행 현황에 수불서 앱 결산 바로가기');
+  const emb = await adm.ctx.newPage(); emb.errs = []; emb.on('pageerror', e => emb.errs.push(e.message));
+  await emb.goto('https://inv.test/?embed=buy');
+  ok(await waitFor(emb, () => document.querySelectorAll('input[data-k=bq]').length === 34, null, 8000), '끼운 구매신청서: 34줄 · 구매수량 그대로 (' + (await emb.evaluate(() => document.body.innerText.slice(0, 120))) + ')');
+  ok(await emb.locator('nav.tabs').count() === 0 && await emb.locator('body.embed').count() === 1, '끼운 화면: 탭 · 머리 없음');
+  await emb.goto('https://inv.test/?embed=settle');
+  ok(await waitFor(emb, () => document.querySelectorAll('input[data-k=carry]').length === 34, null, 8000), '끼운 사우나 결산: 34줄');
+  ok(!emb.errs.length, '끼운 화면 오류 0건 ' + emb.errs.join(' | '));
+  await emb.close();
 
   await adm.click('[data-tab=room]'); await sleep(400);
   ok(/이름 : 홍길순/.test(await text(adm)), '객실 조사표 이름 칸 자동 (홍길순)');
@@ -433,14 +446,14 @@ const text = p => p.evaluate(() => document.body.innerText);
   const late = await sn.evaluate(() => window.__fdb('write', { uid: 'anon-sauna', path: 'inv_counts/late', data: { round: '2026-11', part: '사우나', item: 's01', qty: 3, by: '이나', at: { __server: 1 }, clientAt: { __ts: 1 }, uid: 'anon-sauna' } }));
   ok(late && late.denied, '마감된 회차에 기록 쓰기 거절');
   // 입고 완료 → 다음 달 당월입고
-  await adm.click('[data-tab=buy]'); await sleep(300);
+  await adm.evaluate(() => window.__invAdm._test.tab('buy')); await sleep(300);
   await adm.click('[data-bs=y][data-id=s01]');
   await sleep(600);
   await adm.click('[data-tab=rounds]');
   await adm.selectOption('[data-k=ny]', '2026'); await adm.selectOption('[data-k=nm]', '12');
   await adm.click('[data-open-round]');
   ok(await waitFor(adm, () => /2026년 12월 월말 재고조사 · 진행/.test(document.body.innerText)), '12월 회차 열림');
-  await adm.click('[data-tab=settle]'); await sleep(600);
+  await adm.evaluate(() => window.__invAdm._test.tab('settle')); await sleep(600);
   const dec1 = await adm.evaluate(() => { const tr = document.querySelector('table.t tbody tr'); return [tr.querySelector('[data-k=carry]').value, tr.children[3].textContent, tr.querySelector('[data-k=inb]').value, tr.children[4].textContent]; });
   console.log('    dec1', JSON.stringify(dec1));
   ok(dec1[0] === '43' && /지난달/.test(dec1[1]), '12월 전월이월 = 11월 마감 재고 43 (지난달)');
