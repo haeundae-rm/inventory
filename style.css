@@ -280,3 +280,27 @@ body.embed table.t th,.svpage table.t th{top:0}
 .big.sv{background:#FFF7EC;border-color:#F0C48A}
 .big.sv .t{font-size:18px;color:#8A4B12}
 body.svpage main{max-width:1240px}
+
+/* 휴대폰 (12/10): 결산 · 구매신청서 표 → 품목마다 카드 한 장 (품목 이름이 한 글자씩 꺾이지 않게) */
+body.svpage .ahd{background:transparent;color:var(--ink);margin:0;padding:4px 0 10px;border-radius:0}
+body.svpage .ahd h1{display:none}
+body.svpage .ahd .rsel{border:1.5px solid var(--navy);width:100%}
+body.svpage .pwrap{overflow-x:auto}
+@media(max-width:700px){
+  table.t.sv,table.t.sv tbody{display:block}
+  table.t.sv colgroup,table.t.sv thead{display:none}
+  table.t.sv tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;padding:12px;border-bottom:1px solid var(--line)}
+  table.t.sv td{display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;height:auto;padding:0;background:none;white-space:normal}
+  table.t.sv td.no{display:none}
+  table.t.sv td.nm{grid-column:1/-1;font-weight:800;font-size:16px;color:var(--navy);justify-content:flex-start}
+  table.t.sv td.nm::before{content:attr(data-no) '.';color:var(--muted);font-weight:700;margin-right:6px}
+  table.t.sv td.nm::after{content:attr(data-u);font:500 12px var(--f-body);color:var(--muted);margin-left:8px}
+  table.t.sv td.un{display:none}
+  table.t.sv td[data-l]::before{content:attr(data-l);font:500 13px var(--f-body);color:var(--muted);text-align:left;white-space:nowrap}
+  table.t.sv td.auto{color:var(--accent)}
+  table.t.sv td.st{grid-column:1/-1}
+  table.t.sv td.st .stb{width:100%}
+  table.t.sv td.st .stb button{flex:1;padding:9px 4px;font-size:14px}
+  table.t.sv .src{order:2;margin:0 0 0 auto;font-size:10px;white-space:nowrap}
+  table.t.sv td[data-l] .ni{order:3;width:68px;padding:6px}
+}
