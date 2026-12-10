@@ -1,6 +1,6 @@
 // admin.js — 재고조사 관리자 화면 (부소장 PC · 소장). 화면 그리기·누르기를 이 모듈 하나에 모음
 // → 나중에 '객실 통합 관리' 관리자 메뉴의 '재고' 탭으로 옮길 때 setupAdmin(ctx) 만 불러 쓰면 됨
-// 탭: 진행 현황 · 객실 조사표 · 사무실 조사표 · 가구 보수 · 품목 · 창고 · 회차 (사우나 재고 입력 · 결산 · 구매신청서는 수불서 앱)
+// 탭: 진행 현황 · 객실 조사표 · 사무실 조사표 · 가구 보수 · 품목 · 창고 · 회차 (사우나 재고는 근무자 '사우나 재고조사'(12/11 다시 살림) · 결산 · 구매신청서는 수불서 앱)
 import { seedItems } from './items.js';
 
 // 사우나 결산 · 사우나 구매신청서는 2026-12-10 '객실/사우나 수불서' 앱(허브 hub/subul › 사우나)으로 옮김 — 거기서 이 화면을 ?embed=settle|buy 로 끼워 씀
@@ -117,8 +117,9 @@ export function setupAdmin(ctx) {
     };
     h += '<div class="grid2">' + card('객실', '하우스맨(키퍼) · 월말 1회', L => WAREHOUSES.map(w => { const l = L.filter(x => x.wh === w.id), d = l.filter(x => qty(r, x.id) !== undefined).length;
       return l.length ? '<div class="whrow"><span>' + esc(w.name) + '</span><div class="meter"><i class="' + (d === l.length ? 'full' : '') + '" style="width:' + d / l.length * 100 + '%"></i></div><span class="num">' + d + '/' + l.length + '</span></div>' : ''; }).join('')) +
+      card('사우나', '사우나 근무자 · 월말 1회') +
       (live('사무실').length ? card('사무실', '사무실 · 월말 1회') : '<div class="acard"><h2>사무실 재고조사</h2><div class="s">아직 품목이 없어요. \'품목 · 창고\' 탭 맨 아래 \'사무실 품목\'에서 넣으면 근무자 첫 화면에 \'사무실 재고조사\' 버튼이 생겨요.</div><div class="tools"><button class="btn ghost" data-tab="items">품목 넣으러 가기</button></div></div>') + '</div>';
-    h += '<div class="acard"><h2>' + esc(r.title) + ' · ' + r.status + '</h2><div class="s">조사일 ' + fmtDate(r.day) + '. 조사가 끝나면 → <b>사우나 결산</b>(사우나 재고 입력 · 확인) → <b>사우나 구매신청서</b> 작성·인쇄 → <b>조사 마감</b> 순서로 해 주세요. (사우나 재고 입력 · 결산 · 구매신청서는 <b>객실/사우나 수불서 › 사우나</b>에서 해요)<br>' +
+    h += '<div class="acard"><h2>' + esc(r.title) + ' · ' + r.status + '</h2><div class="s">조사일 ' + fmtDate(r.day) + '. 조사가 끝나면 → <b>사우나 결산</b>(사우나 재고 입력 · 확인) → <b>사우나 구매신청서</b> 작성·인쇄 → <b>조사 마감</b> 순서로 해 주세요. (사우나 재고는 근무자가 \'사우나 재고조사\'로 입력 · 결산 · 구매신청서는 <b>객실/사우나 수불서 › 사우나</b>)<br>' +
       '마감하면 근무자 휴대폰에서 숫자를 더 못 바꾸고, 이번 재고가 다음 달 \'전월이월\'로 넘어가요.</div><div class="tools">' +
       hubLink('settle', '📊 사우나 결산') + hubLink('sbuy', '🛒 사우나 구매신청서') + (r.status === '진행' ? '<button class="btn" data-close-round="1">조사 마감</button>' : '<button class="btn ghost" data-reopen="1">마감 풀기 (다시 진행)</button>') + '</div></div>';
     if (errs.length) h += '<details class="acard"><summary>📵 휴대폰 오류 ' + errs.length + '건</summary>' +
@@ -137,7 +138,7 @@ export function setupAdmin(ctx) {
     if (!r) return '';
     const rows = settleRows(r), first = !prevRound(r), lock = r.status === '마감';
     return '<div class="note"><b>세는 것은 재고 하나만.</b> 전월이월 = 지난달 조사값, 당월입고 = 지난달 구매신청서에서 \'입고 완료\' 표시한 수량이 자동으로 들어가요. ' +
-      '<b>당월출고 = 전월이월 + 당월입고 − 당월재고</b> 로 계산돼요. 흰 칸은 직접 고칠 수 있어요 (고친 칸은 \'직접\').<br><b>당월재고는 이 표에서 바로 입력</b>해요 (12/10부터 재고조사 앱의 \'사우나 재고조사\' 대신).' +
+      '<b>당월출고 = 전월이월 + 당월입고 − 당월재고</b> 로 계산돼요. 흰 칸은 직접 고칠 수 있어요 (고친 칸은 \'직접\').<br><b>당월재고</b>는 근무자가 재고조사 앱 \'사우나 재고조사\'에서 넣은 값이 들어와요. 여기서 바로 고쳐도 돼요.' +
       (first ? '<br><b>첫 달이라 지난달 기록이 없어요</b> → 전월이월을 지금 쓰시는 세부결산 엑셀의 숫자로 한 번만 넣어 주세요.' : '') + '</div>' +
       '<div class="tools"><button class="btn" data-xls="settle">엑셀 내려받기 (소모품 세부결산 양식)</button>' + (cntReady ? '' : '<span class="s">불러오는 중…</span>') + '</div>' +
       '<div class="scroll"><table class="t sv">' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>전월이월</th><th>당월입고</th><th>당월출고 (자동)</th><th>당월재고 (입력)</th></tr></thead><tbody>' +
