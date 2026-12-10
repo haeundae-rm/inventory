@@ -13,7 +13,7 @@ const EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'
 
 export function setupAdmin(ctx) {
   const { S, esc, toast, report, seoulDate, latest, sortItems, WAREHOUSES } = ctx;
-  const EMBED = ctx.embed || null;   // 'settle' | 'buy' = 수불서 앱 안에 끼운 화면 (그 탭 하나만)
+  let EMBED = ctx.embed || null;   // 'settle' | 'buy' = 그 화면 하나만 (수불서 앱에 끼운 화면 · 사우나 근무자 화면)
   let tab = EMBED || 'prog', sel = null, want = null, cnt = {}, cntKey = '', cntSub = null, cntReady = false, cntBy = {};
   let buys = {}, errs = [], subs = [], seeding = false, newRound = null;
 
@@ -23,6 +23,8 @@ export function setupAdmin(ctx) {
     subs.push(S.listenQuery('inv_errors', null, docs => { errs = docs.map(d => Object.assign({ id: d.id }, d.data)).sort((a, b) => (b.at || 0) - (a.at || 0)); ctx.redraw(); }, () => {}));
   }
   function stop() { subs.forEach(f => f()); subs = []; if (cntSub) { cntSub(); cntSub = null; } cntKey = ''; }
+  // 사우나 근무자 (12/10): 결산 · 구매신청서만 보고 고침 → 구매신청서만 구독
+  function startWorker() { stop(); subs.push(S.listenQuery('inv_buy', null, docs => { buys = {}; docs.forEach(d => { buys[d.id] = d.data; }); ctx.redraw(); }, e => report('구매 읽기', e && e.code))); }
 
   // ---------- 자료 도우미
   const items = () => ctx.items();
@@ -75,7 +77,8 @@ export function setupAdmin(ctx) {
   // =====================================================================
   // 그리기
   // =====================================================================
-  function render(main) {
+  function render(main, only) {
+    if (only !== undefined) EMBED = only || ctx.embed || null;
     watch();
     const r = round(), rs = rounds();
     if (EMBED) {   // 수불서 앱 안: 회차 고르기만 + 그 화면 하나
@@ -138,14 +141,16 @@ export function setupAdmin(ctx) {
       '<b>당월출고 = 전월이월 + 당월입고 − 당월재고</b> 로 계산돼요. 흰 칸은 직접 고칠 수 있어요 (고친 칸은 \'직접\').' +
       (first ? '<br><b>첫 달이라 지난달 기록이 없어요</b> → 전월이월을 지금 쓰시는 세부결산 엑셀의 숫자로 한 번만 넣어 주세요.' : '') + '</div>' +
       '<div class="tools"><button class="btn" data-xls="settle">엑셀 내려받기 (소모품 세부결산 양식)</button>' + (cntReady ? '' : '<span class="s">불러오는 중…</span>') + '</div>' +
-      '<div class="scroll"><table class="t"><thead><tr><th>NO</th><th>품목</th><th>단위</th><th>전월이월</th><th>당월입고</th><th>당월출고 (자동)</th><th>당월재고 (조사)</th></tr></thead><tbody>' +
+      '<div class="scroll"><table class="t sv">' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>전월이월</th><th>당월입고</th><th>당월출고 (자동)</th><th>당월재고 (조사)</th></tr></thead><tbody>' +
       rows.map(o => '<tr><td class="n">' + o.no + '</td><td>' + esc(o.x.name) + '</td><td class="c">' + esc(o.x.unit) + '</td>' +
-        '<td class="n"><input class="ni" data-k="carry" data-id="' + o.x.id + '" value="' + o.c.v + '"' + (lock ? ' disabled' : '') + '><small>' + o.c.src + '</small></td>' +
-        '<td class="n"><input class="ni" data-k="inb" data-id="' + o.x.id + '" value="' + o.b.v + '"' + (lock ? ' disabled' : '') + '><small>' + o.b.src + '</small></td>' +
+        '<td class="n"><span class="src">' + o.c.src + '</span><input class="ni" data-k="carry" data-id="' + o.x.id + '" value="' + o.c.v + '"' + (lock ? ' disabled' : '') + '></td>' +
+        '<td class="n"><span class="src">' + o.b.src + '</span><input class="ni" data-k="inb" data-id="' + o.x.id + '" value="' + o.b.v + '"' + (lock ? ' disabled' : '') + '></td>' +
         '<td class="n ' + (o.out !== undefined && o.out < 0 ? 'bad' : 'auto') + '">' + (o.out === undefined ? '—' : o.out + (o.out < 0 ? ' ⚠' : '')) + '</td>' +
         '<td class="n">' + (o.q === undefined ? '<span class="s">안 셈</span>' : o.q) + '</td></tr>').join('') + '</tbody></table></div>';
   }
 
+  // 결산 · 구매신청서 표의 앞 세 칸(번호 · 품목 · 단위)은 폭을 똑같이 (12/10 — 두 화면 품목 줄이 같은 자리에)
+  const SV_COLS = '<colgroup><col style="width:52px"><col style="width:220px"><col style="width:64px"></colgroup>';
   // ---------- 사우나 구매신청서
   function buyDoc(r) { return (r && buys[r.id]) || {}; }
   // 줄 색: 표시(긴급·입고 완료·미입고)한 줄만. 나머지는 흰 바탕 (11/7 사용자 요청 — 발주 0 회색 없앰)
@@ -167,8 +172,8 @@ export function setupAdmin(ctx) {
       '물건이 들어오면 \'입고 완료\'를 눌러 주세요 → 다음 달 결산의 \'당월입고\'로 자동으로 들어가요.</div>' +
       '<div class="tools"><label class="s">신청 일자 <input type="date" data-k="bdate" value="' + esc(b.date || r.day) + '"></label>' +
       '<button class="btn blue" data-print="buy">인쇄 · PDF 저장</button><button class="btn ghost" data-xls="buy">엑셀 내려받기</button><span class="s">' + n + '개 품목 신청</span></div>' +
-      '<div class="split"><div class="scroll"><table class="t"><thead><tr><th>번호</th><th>품명</th><th>현재 재고</th><th>구매수량</th><th>표시</th></tr></thead><tbody>' +
-      L.map((x, i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(x.name) + '</td><td class="n auto">' + n0(qty(r, x.id)) + ' <small>' + esc(x.unit) + '</small></td>' +
+      '<div class="split"><div class="scroll"><table class="t sv">' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>현재 재고 (조사)</th><th>구매수량</th><th>표시</th></tr></thead><tbody>' +
+      L.map((x, i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(x.name) + '</td><td class="c">' + esc(x.unit) + '</td><td class="n auto">' + (qty(r, x.id) === undefined ? '<span class="s">안 셈</span>' : qty(r, x.id)) + '</td>' +
         '<td><input class="ni" data-k="bq" data-id="' + x.id + '" value="' + n0(b.qty && b.qty[x.id]) + '" placeholder="0"></td>' +
         '<td><div class="stb">' + sb(x.id, 'g') + sb(x.id, 'y') + sb(x.id, 'r') + '</div></td></tr>').join('') + '</tbody></table></div>' +
       '<div class="pwrap"><div class="pscale">' + buyPaper(r) + '</div></div></div>';
@@ -390,5 +395,5 @@ export function setupAdmin(ctx) {
     } catch (e) { toast('엑셀을 만들지 못했어요: ' + (e && e.message || e)); report('엑셀', e && e.message || e); }
   }
 
-  return { start, stop, render, click, change, _test: { settleRows: r => settleRows(r), round, tab: k => { tab = k; ctx.redraw(); } } };
+  return { start, stop, startWorker, render, click, change, _test: { settleRows: r => settleRows(r), round, tab: k => { tab = k; ctx.redraw(); } } };
 }
