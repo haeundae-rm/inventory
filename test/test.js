@@ -123,27 +123,25 @@ const text = p => p.evaluate(() => document.body.innerText);
   const has44 = [...db.docs.values()].some(d => d.qty === 44);
   ok(has44, '보관했던 44 가 서버에 들어감');
 
-  console.log('4. 사우나 휴대폰 — 34개 전부 입력');
+  console.log('4. 사우나 — 재고조사 버튼 없음 · 결산 표 \'당월재고 (입력)\' 칸에서 34개 입력 (12/10)');
   const sn = await phone(browser, 'sauna');
   await waitFor(sn, () => !!document.querySelector('[data-part]'));
-  await sn.fill('#nm', '이나'); await sn.click('[data-part="사우나"]');
-  ok(await waitFor(sn, () => document.querySelectorAll('.item').length === 34), '사우나 34개 품목');
-  ok(/추가 품목/.test(await text(sn)) && /락카키밴드/.test(await text(sn)), '추가 품목 4개 (헤어젤·도크매트 소/대·락카키밴드)');
-  await shot(sn, 'w4_sauna');
+  ok(await sn.locator('[data-part="사우나"]').count() === 0, '근무자 첫 화면에 \'사우나 재고조사\' 버튼 없음');
+  ok(!/사우나 재고조사/.test(await text(sn)), '첫 화면 글자에도 \'사우나 재고조사\' 없음');
+  await sn.fill('#nm', '이나'); await sn.press('#nm', 'Tab');
+  await sn.click('[data-sv=settle]');
+  ok(await waitFor(sn, () => document.querySelectorAll('input[data-k=sq]').length === 34, null, 8000), '사우나 결산: 당월재고 입력 칸 34개');
+  ok(/락카키밴드/.test(await text(sn)), '추가 품목도 결산 표에 (락카키밴드)');
   // 11월 결산 엑셀의 당월재고 (예시)
   const SAMPLE = [43, 63, 0, 0, 29, 43, 18, 35, 44, 13, 15, 14, 3, 0, 52, 8, 18, 2, 300, 320, 2, 0, 14, 13, 9, 8, 8, 17, 0, 10, 0, 0, 0, 0];
-  await sn.click('[data-finish]');
-  ok(await waitFor(sn, () => /안 센 품목이 34개/.test(document.getElementById('toast').textContent)), '덜 셌으면 "다 했어요" 막힘');
-  await sn.click('[data-f=all]');
-  for (let i = 0; i < 34; i++) await sn.locator('input.qty').nth(i).fill(String(SAMPLE[i]));
-  await sn.evaluate(() => document.activeElement.blur());
-  ok(await waitFor(sn, () => document.querySelectorAll('.item.has').length === 34, null, 8000), '34개 입력');
-  await sleep(1800);
-  await sn.click('[data-finish]');
-  ok(await waitFor(sn, () => /재고조사를/.test(document.body.innerText) && /마쳤어요/.test(document.body.innerText)), '"다 했어요" → 완료 화면');
-  await shot(sn, 'w5_done');
-  const sCount = [...db.docs.entries()].filter(([k, d]) => k.startsWith('inv_counts/') && d.part === '사우나').length;
-  ok(sCount === 34, '서버에 사우나 34줄 (' + sCount + ')');
+  for (let i = 0; i < 34; i++) { const c = sn.locator('input[data-k=sq]').nth(i); await c.fill(String(SAMPLE[i])); await c.press('Tab'); }
+  await sn.evaluate(() => document.activeElement.blur()); await sleep(1500);
+  await shot(sn, 'w4_sauna');
+  const sRows = [...db.docs.entries()].filter(([k, d]) => k.startsWith('inv_counts/') && d.part === '사우나');
+  ok(sRows.length === 34, '서버에 사우나 34줄 (' + sRows.length + ')');
+  ok(sRows.every(([, d]) => d.by === '이나'), '입력한 사람 = 근무자 이름 (이나)');
+  ok(await waitFor(sn, () => [...document.querySelectorAll('input[data-k=sq]')].map(i => i.value).join(',') === '43,63,0,0,29,43,18,35,44,13,15,14,3,0,52,8,18,2,300,320,2,0,14,13,9,8,8,17,0,10,0,0,0,0', null, 5000), '입력한 재고가 표에 그대로');
+  await sn.click('[data-go=home]');
 
   console.log('5. 권한 (보안 규칙)');
   const deny1 = await sn.evaluate(() => window.__fdb('write', { uid: 'anon-sauna', path: 'inv_items/hack', data: { name: 'x' } }));
@@ -166,7 +164,8 @@ const text = p => p.evaluate(() => document.body.innerText);
 
   console.log('6. 관리자 — 사우나 결산 · 구매신청서 · 객실 조사표');
   await adm.click('[data-tab=prog]');
-  ok(await waitFor(adm, () => /34 \/ 34/.test(document.body.innerText.replace(/\s+/g, ' '))), '진행 현황: 사우나 34/34');
+  ok(await waitFor(adm, () => /객실 재고조사/.test(document.body.innerText)), '진행 현황 열림');
+  ok(!/사우나 재고조사/.test(await text(adm)), '진행 현황에 \'사우나 재고조사\' 카드 없음 (수불서 앱으로)');
   await shot(adm, 'a2_progress', true);
   await adm.evaluate(() => window.__invAdm._test.tab('settle'));
   ok(await waitFor(adm, () => /첫 달이라/.test(document.body.innerText)), '첫 달: 전월이월 직접 입력 안내');
@@ -182,6 +181,11 @@ const text = p => p.evaluate(() => document.body.innerText);
   ok(outs[0] === '29' && outs[1] === '19', '출고 자동: 엠케어 스킨 29 · 로션 19 (엑셀과 같음)');
   ok(outs[23] === '7', '사우나탕의자 출고 7 (엑셀에서 빠졌던 출고)');
   ok(outs[29] === '3', '헤어드라이기 출고 3 (엑셀에서 빠졌던 출고)');
+  { const c = adm.locator('input[data-k=sq]').nth(31); await c.fill('6'); await c.press('Tab'); await sleep(800); }
+  const lastS = [...db.docs.values()].filter(d => d.part === '사우나' && d.item === 's32').pop();   // 마지막에 쌓인 줄
+  ok(lastS && lastS.qty === 6 && /소장/.test(lastS.by), '관리자도 결산 표에서 재고 입력 (by ' + (lastS && lastS.by) + ')');
+  { const c = adm.locator('input[data-k=sq]').nth(31); await c.fill(''); await c.press('Tab'); await sleep(800); }
+  ok(await adm.evaluate(() => window.__invAdm._test.settleRows(window.__invAdm._test.round())[31].q === undefined), '칸 비우면 \'안 셈\'으로 돌아감');
   ok(outs[18] === '190' && outs[19] === '180', '거품타올 남 190 · 여 180');
   await shot(adm, 'a3_settle');
   let dl = adm.waitForEvent('download'); await adm.click('[data-xls=settle]'); dl = await dl;
