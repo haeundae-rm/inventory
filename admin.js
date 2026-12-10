@@ -142,11 +142,11 @@ export function setupAdmin(ctx) {
       (first ? '<br><b>첫 달이라 지난달 기록이 없어요</b> → 전월이월을 지금 쓰시는 세부결산 엑셀의 숫자로 한 번만 넣어 주세요.' : '') + '</div>' +
       '<div class="tools"><button class="btn" data-xls="settle">엑셀 내려받기 (소모품 세부결산 양식)</button>' + (cntReady ? '' : '<span class="s">불러오는 중…</span>') + '</div>' +
       '<div class="scroll"><table class="t sv">' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>전월이월</th><th>당월입고</th><th>당월출고 (자동)</th><th>당월재고 (조사)</th></tr></thead><tbody>' +
-      rows.map(o => '<tr><td class="n">' + o.no + '</td><td>' + esc(o.x.name) + '</td><td class="c">' + esc(o.x.unit) + '</td>' +
-        '<td class="n"><span class="src">' + o.c.src + '</span><input class="ni" data-k="carry" data-id="' + o.x.id + '" value="' + o.c.v + '"' + (lock ? ' disabled' : '') + '></td>' +
-        '<td class="n"><span class="src">' + o.b.src + '</span><input class="ni" data-k="inb" data-id="' + o.x.id + '" value="' + o.b.v + '"' + (lock ? ' disabled' : '') + '></td>' +
-        '<td class="n ' + (o.out !== undefined && o.out < 0 ? 'bad' : 'auto') + '">' + (o.out === undefined ? '—' : o.out + (o.out < 0 ? ' ⚠' : '')) + '</td>' +
-        '<td class="n">' + (o.q === undefined ? '<span class="s">안 셈</span>' : o.q) + '</td></tr>').join('') + '</tbody></table></div>';
+      rows.map(o => '<tr><td class="n no">' + o.no + '</td><td class="nm" data-no="' + o.no + '" data-u="' + esc(o.x.unit) + '">' + esc(o.x.name) + '</td><td class="c un" data-l="단위">' + esc(o.x.unit) + '</td>' +
+        '<td class="n" data-l="전월이월"><span class="src">' + o.c.src + '</span><input class="ni" data-k="carry" data-id="' + o.x.id + '" value="' + o.c.v + '"' + (lock ? ' disabled' : '') + '></td>' +
+        '<td class="n" data-l="당월입고"><span class="src">' + o.b.src + '</span><input class="ni" data-k="inb" data-id="' + o.x.id + '" value="' + o.b.v + '"' + (lock ? ' disabled' : '') + '></td>' +
+        '<td class="n ' + (o.out !== undefined && o.out < 0 ? 'bad' : 'auto') + '" data-l="당월출고 (자동)">' + (o.out === undefined ? '—' : o.out + (o.out < 0 ? ' ⚠' : '')) + '</td>' +
+        '<td class="n" data-l="당월재고 (조사)">' + (o.q === undefined ? '<span class="s">안 셈</span>' : o.q) + '</td></tr>').join('') + '</tbody></table></div>';
   }
 
   // 결산 · 구매신청서 표의 앞 세 칸(번호 · 품목 · 단위)은 폭을 똑같이 (12/10 — 두 화면 품목 줄이 같은 자리에)
@@ -173,9 +173,9 @@ export function setupAdmin(ctx) {
       '<div class="tools"><label class="s">신청 일자 <input type="date" data-k="bdate" value="' + esc(b.date || r.day) + '"></label>' +
       '<button class="btn blue" data-print="buy">인쇄 · PDF 저장</button><button class="btn ghost" data-xls="buy">엑셀 내려받기</button><span class="s">' + n + '개 품목 신청</span></div>' +
       '<div class="split"><div class="scroll"><table class="t sv">' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>현재 재고 (조사)</th><th>구매수량</th><th>표시</th></tr></thead><tbody>' +
-      L.map((x, i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(x.name) + '</td><td class="c">' + esc(x.unit) + '</td><td class="n auto">' + (qty(r, x.id) === undefined ? '<span class="s">안 셈</span>' : qty(r, x.id)) + '</td>' +
-        '<td><input class="ni" data-k="bq" data-id="' + x.id + '" value="' + n0(b.qty && b.qty[x.id]) + '" placeholder="0"></td>' +
-        '<td><div class="stb">' + sb(x.id, 'g') + sb(x.id, 'y') + sb(x.id, 'r') + '</div></td></tr>').join('') + '</tbody></table></div>' +
+      L.map((x, i) => '<tr><td class="n no">' + (i + 1) + '</td><td class="nm" data-no="' + (i + 1) + '" data-u="' + esc(x.unit) + '">' + esc(x.name) + '</td><td class="c un" data-l="단위">' + esc(x.unit) + '</td><td class="n auto" data-l="현재 재고 (조사)">' + (qty(r, x.id) === undefined ? '<span class="s">안 셈</span>' : qty(r, x.id)) + '</td>' +
+        '<td data-l="구매수량"><input class="ni" data-k="bq" data-id="' + x.id + '" value="' + n0(b.qty && b.qty[x.id]) + '" placeholder="0"></td>' +
+        '<td class="st"><div class="stb">' + sb(x.id, 'g') + sb(x.id, 'y') + sb(x.id, 'r') + '</div></td></tr>').join('') + '</tbody></table></div>' +
       '<div class="pwrap"><div class="pscale">' + buyPaper(r) + '</div></div></div>';
   }
 
