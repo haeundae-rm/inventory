@@ -5,7 +5,7 @@ import { WAREHOUSES, SAUNA_GROUPS } from './items.js';
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2026.12.10-4';
+const APP_VER = '2026.12.11-1';
 const PARTS = ['객실', '사우나', '사무실'];   // 사무실: 11/9 신설 (품목은 관리자가 '품목 · 창고'에서 넣음)
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -20,7 +20,7 @@ let user = null, isAdm = false, mode = 'worker';           // mode: worker / adm
 let items = [], itemsReady = false, rounds = [], roundsReady = false;
 let name = lsGet('inv_name') || '', part = null, wh = null, screen = 'home', filter = 'all', sv = null;   // sv: 사우나 근무자 결산 'settle' · 구매신청서 'buy' (12/10)
 // 앱을 다시 열어도 보던 곳(구분·창고)으로 돌아감 (휴대폰이 잠기거나 새로 고침돼도)
-try { const p = JSON.parse(lsGet('inv_pos') || 'null'); if (p && name && PARTS.indexOf(p.part) >= 0 && p.part !== '사우나') { part = p.part; wh = p.wh === undefined ? null : p.wh; screen = p.screen === 'count' || p.screen === 'wh' ? p.screen : 'home'; } } catch (e) {}
+try { const p = JSON.parse(lsGet('inv_pos') || 'null'); if (p && name && PARTS.indexOf(p.part) >= 0) { part = p.part; wh = p.wh === undefined ? null : p.wh; screen = p.screen === 'count' || p.screen === 'wh' ? p.screen : 'home'; } } catch (e) {}
 function savePos() { lsSet('inv_pos', part ? JSON.stringify({ part, wh, screen }) : null); }
 let cnt = {}, cntSub = null, cntKey = '', cntReady = false;   // 근무자: 이 회차·구분 기록 { 품목ID: { qty, pending, at, by } }
 const drafts = {}, timers = {};                              // 누르는 중인 숫자 (0.7초 뒤 저장)
@@ -152,13 +152,14 @@ function whName(id) { return (WAREHOUSES.filter(w => w.id === id)[0] || { name: 
 function whList() { const ids = WAREHOUSES.map(w => w.id); const extra = live('객실').some(x => ids.indexOf(x.wh) < 0); return extra ? WAREHOUSES.concat([{ id: '', name: '창고 미지정' }]) : WAREHOUSES; }
 const inWh = (x, id) => id ? x.wh === id : WAREHOUSES.every(w => w.id !== x.wh);
 function homeV(m, r) {
-  const nR = live('객실').length, nO = live('사무실').length;
+  const nR = live('객실').length, nS = live('사우나').length, nO = live('사무실').length;
   const svBtns = rounds.length ? '<div class="svbtns"><button class="big sv" data-sv="settle"><span class="t">사우나 결산</span><span class="d">재고 입력 · 출고 자동 계산</span></button>' +
     '<button class="big sv" data-sv="buy"><span class="t">사우나 구매신청서</span><span class="d">구매수량 · 긴급 · 입고 완료</span></button></div>' : '';
   const repair = '<button class="big repair" data-repair="1"><span class="t">가구 보수 접수</span><span class="d">소파쿠션 · 소파 본체 · 의자 — 고장 난 가구를 바로 접수</span></button>';
   m.innerHTML = '<section class="card"><label class="l" for="nm">이름</label><input class="txt" id="nm" maxlength="20" autocomplete="off" placeholder="이름을 적어 주세요" value="' + esc(name) + '"></section>' +
     (!r ? '<div class="notice"><strong>지금 진행 중인 재고조사가 없어요.</strong><br>관리자가 이번 달 조사를 열면 여기에 나와요.</div>' + svBtns + repair + adminLink() : '') +
     (!r ? '' : '<button class="big" data-part="객실"><span class="t">객실 재고조사</span><span class="d">하우스맨(키퍼) · 창고 ' + WAREHOUSES.length + '곳 · ' + nR + '개 품목</span></button>' +
+    '<button class="big" data-part="사우나"><span class="t">사우나 재고조사</span><span class="d">사우나 근무자 · ' + nS + '개 품목</span></button>' +   // 12/11 다시 살림 (근무자 입력)
     svBtns +
     (nO ? '<button class="big" data-part="사무실"><span class="t">사무실 재고조사</span><span class="d">사무실 · ' + nO + '개 품목</span></button>' : '') + repair +
     '<p class="hint">· 숫자 칸을 누르면 숫자판이 떠서 직접 입력할 수 있어요.<br>· 숫자를 넣으면 바로 휴대폰에 저장돼요.<br>· 인터넷이 끊겨도 괜찮아요. 연결되면 자동으로 보내요.</p>' + adminLink());
