@@ -266,3 +266,17 @@ body.embed main{padding-top:0}
 body.embed .ahd{background:transparent;color:var(--ink);margin:0;padding:0 0 10px;border-radius:0}
 body.embed .ahd h1{font-size:19px}
 body.embed .ahd .rsel{border:1.5px solid var(--navy)}
+
+/* 결산 · 구매신청서 같은 칸 (12/10): 줄 높이 같게, '직접' 표시는 숫자 칸 왼쪽에 작게 */
+table.t.sv td{height:46px;padding:4px 8px}
+table.t.sv .src{font:500 11px var(--f-body);color:var(--muted);margin-right:6px}
+table.t.sv .stb button{padding:5px 8px}
+/* 끼운 화면 · 근무자 결산 화면: 표 안쪽 스크롤 없이 페이지 하나로 */
+body.embed .scroll,.svpage .scroll{max-height:none;overflow:visible}
+body.embed table.t th,.svpage table.t th{top:0}
+
+/* 근무자 첫 화면: 사우나 결산 · 구매신청서 (12/10) */
+.svbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big.sv{background:#FFF7EC;border-color:#F0C48A}
+.big.sv .t{font-size:18px;color:#8A4B12}
+body.svpage main{max-width:1240px}

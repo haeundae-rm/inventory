@@ -149,7 +149,11 @@ const text = p => p.evaluate(() => document.body.innerText);
   const deny1 = await sn.evaluate(() => window.__fdb('write', { uid: 'anon-sauna', path: 'inv_items/hack', data: { name: 'x' } }));
   ok(deny1 && deny1.denied, '근무자 → 품목 쓰기 거절');
   const deny2 = await sn.evaluate(() => window.__fdb('query', { uid: 'anon-sauna', c: 'inv_buy' }));
-  ok(deny2 && deny2.denied, '근무자 → 구매신청서 읽기 거절');
+  ok(deny2 && !deny2.denied, '근무자 → 구매신청서 읽기 됨 (v46, 사우나 근무자가 보고 고침)');
+  const deny2b = await sn.evaluate(() => window.__fdb('write', { uid: 'anon-sauna', path: 'inv_rounds/2026-11', data: { status: '마감' }, merge: true }));
+  ok(deny2b && deny2b.denied, '근무자 → 회차 마감 · 상태 바꾸기 거절');
+  const deny2c = await sn.evaluate(() => window.__fdb('write', { uid: 'anon-sauna', path: 'inv_buy/2026-11', data: { hack: 1 }, merge: true }));
+  ok(deny2c && deny2c.denied, '근무자 → 구매신청서에 다른 칸 쓰기 거절');
   const deny3 = await sn.evaluate(() => window.__fdb('write', { uid: 'anon-sauna', path: 'inv_counts/x1', data: { round: '2026-11', part: '사우나', item: 's01', qty: -3, by: '이나', at: { __server: 1 }, clientAt: { __ts: 1 }, uid: 'anon-sauna' } }));
   ok(deny3 && deny3.denied, '음수 수량 거절');
   const deny4 = await sn.evaluate(() => window.__fdb('write', { uid: 'anon-sauna', path: 'inv_counts/x2', data: { round: '2026-11', part: '사우나', item: 's01', qty: 3, by: '이나', at: { __server: 1 }, clientAt: { __ts: 1 }, uid: 'someone-else' } }));
@@ -219,6 +223,23 @@ const text = p => p.evaluate(() => document.body.innerText);
   ok(await waitFor(emb, () => document.querySelectorAll('input[data-k=carry]').length === 34, null, 8000), '끼운 사우나 결산: 34줄');
   ok(!emb.errs.length, '끼운 화면 오류 0건 ' + emb.errs.join(' | '));
   await emb.close();
+
+  // 사우나 근무자 (12/10): 첫 화면 '사우나 결산' · '사우나 구매신청서' → 관리자와 같은 표에서 보고 고침
+  const sw = await phone(browser, 'sauna-w');
+  await waitFor(sw, () => !!document.querySelector('[data-sv=settle]'), null, 8000);
+  await sw.click('[data-sv=settle]');
+  ok(await waitFor(sw, () => document.querySelectorAll('input[data-k=carry]').length === 34, null, 8000), '근무자: 사우나 결산 34줄 (관리자 화면과 같은 표)');
+  { const c = sw.locator('input[data-k=carry]').nth(2); await c.fill('5'); await c.press('Tab'); await sleep(600); }
+  ok(await waitFor(adm, () => window.__invAdm._test.settleRows(window.__invAdm._test.round())[2].c.v === 5, null, 5000), '근무자가 고친 전월이월 5 → 관리자에도 보임');
+  await sw.click('[data-go=home]'); await sw.click('[data-sv=buy]');
+  ok(await waitFor(sw, () => document.querySelectorAll('input[data-k=bq]').length === 34, null, 8000), '근무자: 사우나 구매신청서 34줄');
+  { const c = sw.locator('input[data-k=bq]').nth(2); await c.fill('7'); await c.press('Tab'); await sleep(600); }
+  await sw.click('[data-bs=y][data-id=s03]'); await sleep(600);
+  ok(await waitFor(sw, () => document.querySelectorAll('.pf tr.y').length === 1 && /7개 품목 신청/.test(document.body.innerText), null, 5000), '근무자: 구매수량 · 입고 완료 표시 저장');
+  const sb = await sw.evaluate(() => [...document.querySelectorAll('table.t.sv thead th')].slice(0, 3).map(t => t.textContent).join('|'));
+  ok(sb === '번호|품목|단위', '구매신청서 · 결산 앞 칸이 같음 (번호 · 품목 · 단위)');
+  ok(!sw.errs.length, '근무자 결산 화면 오류 0건 ' + sw.errs.join(' | '));
+  await sw.close();
 
   await adm.click('[data-tab=room]'); await sleep(400);
   ok(/이름 : 홍길순/.test(await text(adm)), '객실 조사표 이름 칸 자동 (홍길순)');

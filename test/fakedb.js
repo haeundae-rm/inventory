@@ -53,7 +53,8 @@ function makeDb() {
   function canWrite(path, incoming, uid, exists) {
     const [c] = path.split('/');
     if (c === 'inv_items') return isAdmin(uid) || (!exists && validWorkerItem(path.split('/')[1], incoming, uid));   // v12
-    if (c === 'inv_rounds' || c === 'inv_buy') return isAdmin(uid);
+    if (c === 'inv_rounds') return isAdmin(uid) || (exists && workerRound(docs.get(path), incoming, uid));   // v46: 근무자는 진행 중 회차의 전월이월 · 당월입고만
+    if (c === 'inv_buy') return isAdmin(uid) || workerBuy(path.split('/')[1], incoming, uid);           // v46: 근무자 구매신청서 (날짜 · 수량 · 표시만)
     if (c === 'inv_counts') return exists ? isAdmin(uid) : (isAdmin(uid) || validInvCount(incoming, uid));
     if (c === 'inv_errors') return !exists && validErr(incoming, uid);
     if (c === 'inv_repairs') {   // v11 + v12(본인 접수는 완료 전까지 고치기)
@@ -62,11 +63,22 @@ function makeDb() {
     }
     return false;   // 그 밖은 막힘
   }
+  const smallMap = v => v === undefined || (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 300);
+  function workerRound(cur, d, uid) {   // v46 = affectedKeys().hasOnly(['carry', 'inb']) && 진행
+    if (!signedIn(uid) || !cur || cur.status !== '진행') return false;
+    const keys = new Set([...Object.keys(cur), ...Object.keys(d)]);
+    for (const k of keys) if (!['carry', 'inb'].includes(k) && JSON.stringify(cur[k]) !== JSON.stringify(d[k])) return false;
+    return smallMap(d.carry) && smallMap(d.inb);
+  }
+  function workerBuy(id, d, uid) {      // v46
+    return signedIn(uid) && /^[0-9]{4}-[0-9]{2}$/.test(id) && hasOnly(d, ['date', 'qty', 'st']) && docs.has('inv_rounds/' + id)
+      && (d.date === undefined || (typeof d.date === 'string' && d.date.length === 10)) && smallMap(d.qty) && smallMap(d.st);
+  }
   const ownOpen = (cur, uid) => !!cur && signedIn(uid) && cur.uid === uid && cur.status === '접수';
   function canRead(c, uid) {
     if (c === 'inv_repairs' && flags.denyRepairs) return false;
-    if (c === 'inv_buy' || c === 'inv_errors') return isAdmin(uid);
-    if (['inv_items', 'inv_rounds', 'inv_counts', 'inv_repairs'].includes(c)) return signedIn(uid);
+    if (c === 'inv_errors') return isAdmin(uid);
+    if (['inv_items', 'inv_buy', 'inv_rounds', 'inv_counts', 'inv_repairs'].includes(c)) return signedIn(uid);
     return false;
   }
   const out = (path, data) => ({ path, data });
