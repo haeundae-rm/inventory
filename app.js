@@ -5,9 +5,9 @@ import { WAREHOUSES, SAUNA_GROUPS } from './items.js';
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2026.12.14-1';
+const APP_VER = '2026.12.14-2';
 const PARTS = ['객실', '사우나', '사무실'];
-// 12/14: 하우스키퍼(허브 공용 계정) · 소장 · 부소장 = 수불서의 생수 · 냉장고TV 서류를 여기서 열어 보고 적음 (허브 subul/?doc=…, 같은 자료 subul/att_water · att_tvfr, 규칙 v48)
+// 12/14: 하우스키퍼(허브 공용 계정) · 소장 · 부소장 = 수불서의 생수 · 냉장고TV · 폐기 린넨(여기선 '오염린넨') 서류를 여기서 열어 보고 적음 (허브 subul/?doc=…, 같은 자료 subul/att_water · att_tvfr, 규칙 v48)
 const DOC_UIDS = ['nBL2QYezEmRNRmBRMXN6LNPJO2s2', 'Fz4T5ZzIxShOdVkNpF9gzMmOLED2', 'iw2orXgIgPgTbLUQa0b41XJ9Dvd2'];   // 사무실: 11/9 신설 (품목은 관리자가 '품목 · 창고'에서 넣음)
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -159,7 +159,8 @@ function homeV(m, r) {
     '<button class="big sv" data-sv="buy"><span class="t">사우나 구매신청서</span><span class="d">구매수량 · 긴급 · 입고 완료</span></button></div>' : '';
   const docs = user && !user.anon && DOC_UIDS.indexOf(user.uid) >= 0
     ? '<div class="docbtns"><a class="big doc" href="../hub/subul/?doc=water"><span class="t">💧 생수 입출고</span><span class="d">일일 입고 · 출고 · 재고 — 수불서에 바로 들어가요</span></a>' +
-      '<a class="big doc" href="../hub/subul/?doc=tvfr"><span class="t">📺 냉장고 · TV 현황</span><span class="d">객실별 기종 · 교체 — 수불서에 바로 들어가요</span></a></div>' : '';
+      '<a class="big doc" href="../hub/subul/?doc=tvfr"><span class="t">📺 냉장고 · TV 현황</span><span class="d">객실별 기종 · 교체 — 수불서에 바로 들어가요</span></a>' +
+      '<a class="big doc" href="../hub/subul/?doc=linen"><span class="t">🧺 오염린넨</span><span class="d">날짜별 훼손 · 오염 수량 — 수불서 \'폐기 린넨\'에 바로 들어가요</span></a></div>' : '';
   const repair = docs + '<button class="big repair" data-repair="1"><span class="t">가구 보수 접수</span><span class="d">소파쿠션 · 소파 본체 · 의자 — 고장 난 가구를 바로 접수</span></button>';
   m.innerHTML = '<section class="card"><label class="l" for="nm">이름</label><input class="txt" id="nm" maxlength="20" autocomplete="off" placeholder="이름을 적어 주세요" value="' + esc(name) + '"></section>' +
     (!r ? '<div class="notice"><strong>지금 진행 중인 재고조사가 없어요.</strong><br>관리자가 이번 달 조사를 열면 여기에 나와요.</div>' + svBtns + repair + adminLink() : '') +

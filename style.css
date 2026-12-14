@@ -306,7 +306,7 @@ body.svpage .pwrap{overflow-x:auto}
 }
 
 /* 하우스키퍼 첫 화면: 생수 · 냉장고TV (12/14, 허브 수불서 서류를 엶) */
-.docbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.docbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 a.big.doc{text-decoration:none;background:#EEF5FF;border-color:#A9C6F0}
 .big.doc .t{font-size:18px;color:#1F5FD0}
 @media (max-width:420px){.docbtns{grid-template-columns:1fr}}
