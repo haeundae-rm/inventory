@@ -5,7 +5,7 @@ import { WAREHOUSES, SAUNA_GROUPS } from './items.js';
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2026.12.14-2';
+const APP_VER = '2026.12.14-3';
 const PARTS = ['객실', '사우나', '사무실'];
 // 12/14: 하우스키퍼(허브 공용 계정) · 소장 · 부소장 = 수불서의 생수 · 냉장고TV · 폐기 린넨(여기선 '오염린넨') 서류를 여기서 열어 보고 적음 (허브 subul/?doc=…, 같은 자료 subul/att_water · att_tvfr, 규칙 v48)
 const DOC_UIDS = ['nBL2QYezEmRNRmBRMXN6LNPJO2s2', 'Fz4T5ZzIxShOdVkNpF9gzMmOLED2', 'iw2orXgIgPgTbLUQa0b41XJ9Dvd2'];   // 사무실: 11/9 신설 (품목은 관리자가 '품목 · 창고'에서 넣음)
