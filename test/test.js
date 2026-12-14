@@ -132,7 +132,8 @@ const text = p => p.evaluate(() => document.body.innerText);
   ok(/락카키밴드/.test(await text(sn)), '추가 품목도 (락카키밴드)');
   await sn.click('[data-go=home]'); await sleep(300);
   await sn.fill('#nm', '이나'); await sn.press('#nm', 'Tab');
-  await sn.click('[data-sv=settle]');
+  ok(await sn.locator('[data-sv]').count() === 0, '12/14: 첫 화면에 사우나 결산 · 구매신청서 버튼 없음 (허브 미화/사우나로 옮김)');
+  await sn.goto('https://inv.test/?go=settle&from=cs');
   ok(await waitFor(sn, () => document.querySelectorAll('input[data-k=sq]').length === 34, null, 8000), '사우나 결산: 당월재고 입력 칸 34개');
   ok(/락카키밴드/.test(await text(sn)), '추가 품목도 결산 표에 (락카키밴드)');
   // 11월 결산 엑셀의 당월재고 (예시)
@@ -144,7 +145,8 @@ const text = p => p.evaluate(() => document.body.innerText);
   ok(sRows.length === 34, '서버에 사우나 34줄 (' + sRows.length + ')');
   ok(sRows.every(([, d]) => d.by === '이나'), '입력한 사람 = 근무자 이름 (이나)');
   ok(await waitFor(sn, () => [...document.querySelectorAll('input[data-k=sq]')].map(i => i.value).join(',') === '43,63,0,0,29,43,18,35,44,13,15,14,3,0,52,8,18,2,300,320,2,0,14,13,9,8,8,17,0,10,0,0,0,0', null, 5000), '입력한 재고가 표에 그대로');
-  await sn.click('[data-go=home]');
+  ok(await sn.locator('[data-go=exit]').count() === 1, '?go= 로 열면 ‹ 뒤로 = 허브 · 근무자 앱으로');
+  await sn.goto('https://inv.test/');
 
   console.log('5. 권한 (보안 규칙)');
   const deny1 = await sn.evaluate(() => window.__fdb('write', { uid: 'anon-sauna', path: 'inv_items/hack', data: { name: 'x' } }));
@@ -233,12 +235,11 @@ const text = p => p.evaluate(() => document.body.innerText);
 
   // 사우나 근무자 (12/10): 첫 화면 '사우나 결산' · '사우나 구매신청서' → 관리자와 같은 표에서 보고 고침
   const sw = await phone(browser, 'sauna-w');
-  await waitFor(sw, () => !!document.querySelector('[data-sv=settle]'), null, 8000);
-  await sw.click('[data-sv=settle]');
+  await sw.goto('https://inv.test/?go=settle&from=cs');
   ok(await waitFor(sw, () => document.querySelectorAll('input[data-k=carry]').length === 34, null, 8000), '근무자: 사우나 결산 34줄 (관리자 화면과 같은 표)');
   { const c = sw.locator('input[data-k=carry]').nth(2); await c.fill('5'); await c.press('Tab'); await sleep(600); }
   ok(await waitFor(adm, () => window.__invAdm._test.settleRows(window.__invAdm._test.round())[2].c.v === 5, null, 5000), '근무자가 고친 전월이월 5 → 관리자에도 보임');
-  await sw.click('[data-go=home]'); await sw.click('[data-sv=buy]');
+  await sw.goto('https://inv.test/?go=buy&from=cs');
   ok(await waitFor(sw, () => document.querySelectorAll('input[data-k=bq]').length === 34, null, 8000), '근무자: 사우나 구매신청서 34줄');
   { const c = sw.locator('input[data-k=bq]').nth(2); await c.fill('7'); await c.press('Tab'); await sleep(600); }
   await sw.click('[data-bs=y][data-id=s03]'); await sleep(600);
