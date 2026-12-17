@@ -86,7 +86,7 @@ export function setupAdmin(ctx) {
         (rs.length ? '<select class="rsel" data-k="round" aria-label="회차">' + rs.map(x => '<option value="' + x.id + '"' + (r && x.id === r.id ? ' selected' : '') + '>' + esc(x.title) + ' · ' + x.status + '</option>').join('') + '</select>' : '') + '</div></header>';
       if (!items().length || !r) e += '<div class="band err"><b>' + (!items().length ? '재고조사 품목이 아직 없어요.' : '재고조사 회차가 없어요.') + '</b> 재고조사 앱 관리자 화면에서 먼저 열어 주세요.<a class="btn" href="./" target="_blank">재고조사 앱 열기</a></div>';
       e += '<div class="pane">' + (EMBED === 'settle' ? settle(r) : buy(r)) + '</div>';
-      main.innerHTML = e; return;
+      main.innerHTML = e; svPaint(); return;
     }
     let h = '<header class="ahd"><div class="ahd-row"><h1>재고조사 · 관리자</h1>' +
       (rs.length ? '<select class="rsel" data-k="round" aria-label="회차">' + rs.map(x => '<option value="' + x.id + '"' + (r && x.id === r.id ? ' selected' : '') + '>' + esc(x.title) + ' · ' + x.status + '</option>').join('') + '</select>' : '') +
@@ -96,7 +96,7 @@ export function setupAdmin(ctx) {
     else if (!r && tab !== 'rounds' && tab !== 'items' && tab !== 'repair') h += '<div class="band err"><b>재고조사 회차가 없어요.</b> \'회차\' 탭에서 이번 달 조사를 열어 주세요.<button data-tab="rounds">가기</button></div>';
     h += '<div class="pane">' + (({ prog, settle, buy, room, office, repair: () => ctx.rep.admin(), items: itemsT, rounds: roundsT })[tab])(r) + '</div><p class="ver">재고조사 앱 ' + ctx.ver + '</p>';
     const sc = main.querySelector('.scroll'), st = sc ? sc.scrollTop : 0;
-    main.innerHTML = h;
+    main.innerHTML = h; svPaint();
     const s2 = main.querySelector('.scroll'); if (s2) s2.scrollTop = st;
   }
 
@@ -140,8 +140,8 @@ export function setupAdmin(ctx) {
     return '<div class="note"><b>세는 것은 재고 하나만.</b> 전월이월 = 지난달 조사값, 당월입고 = 지난달 구매신청서에서 \'입고 완료\' 표시한 수량이 자동으로 들어가요. ' +
       '<b>당월출고 = 전월이월 + 당월입고 − 당월재고</b> 로 계산돼요. 흰 칸은 직접 고칠 수 있어요 (고친 칸은 \'직접\').<br><b>당월재고</b>는 근무자가 재고조사 앱 \'사우나 재고조사\'에서 넣은 값이 들어와요. 여기서 바로 고쳐도 돼요.' +
       (first ? '<br><b>첫 달이라 지난달 기록이 없어요</b> → 전월이월을 지금 쓰시는 세부결산 엑셀의 숫자로 한 번만 넣어 주세요.' : '') + '</div>' +
-      '<div class="tools"><button class="btn" data-xls="settle">엑셀 내려받기 (소모품 세부결산 양식)</button>' + itemTools() + (cntReady ? '' : '<span class="s">불러오는 중…</span>') + '</div>' + syncBand() +
-      '<div class="scroll"><table class="t sv">' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>전월이월</th><th>당월입고</th><th>당월출고 (자동)</th><th>당월재고 (입력)</th></tr></thead><tbody>' +
+      '<div class="tools">' + saveBtn() + '<button class="btn" data-xls="settle">엑셀 내려받기 (소모품 세부결산 양식)</button>' + itemTools() + (cntReady ? '' : '<span class="s">불러오는 중…</span>') + '</div>' + syncBand() +
+      '<div class="scroll"><table class="t sv"' + nmW() + '>' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>전월이월</th><th>당월입고</th><th>당월출고 (자동)</th><th>당월재고 (입력)</th></tr></thead><tbody>' +
       rows.map(o => '<tr><td class="n no">' + o.no + '</td>' + nmCells(o.x, o.no) +
         '<td class="n" data-l="전월이월"><span class="src">' + o.c.src + '</span><input class="ni" data-k="carry" data-id="' + o.x.id + '" value="' + o.c.v + '"' + (lock ? ' disabled' : '') + '></td>' +
         '<td class="n" data-l="당월입고"><span class="src">' + o.b.src + '</span><input class="ni" data-k="inb" data-id="' + o.x.id + '" value="' + o.b.v + '"' + (lock ? ' disabled' : '') + '></td>' +
@@ -157,6 +157,12 @@ export function setupAdmin(ctx) {
     return '<td class="nm ed" data-no="' + no + '"><div class="ie"><input class="ti" data-k="iname" data-id="' + x.id + '" value="' + esc(x.name) + '" aria-label="품목 이름">' +
       '<button class="mini" data-hide="' + x.id + '" title="이 품목 빼기 (품목 · 창고 탭에서 다시 쓸 수 있어요)">빼기</button></div></td>' +
       '<td class="c un" data-l="단위"><input class="ti tu" data-k="iunit" data-id="' + x.id + '" value="' + esc(x.unit) + '" aria-label="단위"></td>';
+  }
+  // 품목 고치기 칸 넓이 = 가장 긴 품목 이름이 다 보이게 (12/17)
+  function nmW() {
+    if (!(iEdit && canEdit())) return '';
+    const L = items().filter(x => x.part === '사우나' && x.use !== false).reduce((a, x) => Math.max(a, [...String(x.name)].reduce((n, c) => n + (/[\x00-\x7f]/.test(c) ? 0.6 : 1), 0)), 0);
+    return ' style="--nmw:' + Math.min(460, Math.max(230, Math.ceil(L * 15 + 26))) + 'px"';
   }
   function itemTools() {
     if (!canEdit()) return '';
@@ -237,8 +243,8 @@ export function setupAdmin(ctx) {
     return '<div class="note"><b>현재 재고는 이번 조사 숫자가 자동으로 들어가요.</b> 구매수량만 적으면 오른쪽 신청서가 바로 바뀌어요. 줄 색은 긴급(초록) · 입고 완료(노랑) · 미입고(빨강)만, 나머지는 흰 바탕이에요. ' +
       '물건이 들어오면 \'입고 완료\'를 눌러 주세요 → 다음 달 결산의 \'당월입고\'로 자동으로 들어가요.</div>' +
       '<div class="tools"><label class="s">신청 일자 <input type="date" data-k="bdate" value="' + esc(b.date || r.day) + '"></label>' +
-      '<button class="btn blue" data-print="buy">인쇄 · PDF 저장</button><button class="btn ghost" data-xls="buy">엑셀 내려받기</button>' + itemTools() + '<span class="s">' + n + '개 품목 신청</span></div>' + syncBand() + itemAddRow() +
-      '<div class="split"><div class="scroll"><table class="t sv">' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>현재 재고 (조사)</th><th>구매수량</th><th>표시</th></tr></thead><tbody>' +
+      saveBtn() + '<button class="btn blue" data-print="buy">인쇄 · PDF 저장</button><button class="btn ghost" data-xls="buy">엑셀 내려받기</button>' + itemTools() + '<span class="s">' + n + '개 품목 신청</span></div>' + syncBand() + itemAddRow() +
+      '<div class="split"><div class="scroll"><table class="t sv"' + nmW() + '>' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>현재 재고 (조사)</th><th>구매수량</th><th>표시</th></tr></thead><tbody>' +
       L.map((x, i) => '<tr><td class="n no">' + (i + 1) + '</td>' + nmCells(x, i + 1) + '<td class="n auto" data-l="현재 재고 (조사)">' + (qty(r, x.id) === undefined ? '<span class="s">안 셈</span>' : qty(r, x.id)) + '</td>' +
         '<td data-l="구매수량"><input class="ni" data-k="bq" data-id="' + x.id + '" value="' + n0(b.qty && b.qty[x.id]) + '" placeholder="0"></td>' +
         '<td class="st"><div class="stb">' + sb(x.id, 'g') + sb(x.id, 'y') + sb(x.id, 'r') + '</div></td></tr>').join('') + '</tbody></table></div>' +
@@ -310,7 +316,30 @@ export function setupAdmin(ctx) {
   // =====================================================================
   // 누르기 · 고치기
   // =====================================================================
-  const w = (p, ok) => p.then(() => { if (ok) toast(ok); }).catch(e => { toast('저장 실패: ' + ((e && e.code) || e)); report('관리자 저장', (e && e.code || '') + ' ' + (e && e.message || e)); });
+  // 💾 저장 (12/17): 칸을 고치면 원래처럼 바로 저장되고, '저장' 단추는 쓰는 중인 칸까지 마저 저장한 뒤 '저장됨 시각'을 보여 줌
+  const pend = new Set(); let svEdited = false, svAt = '', svErr = false;
+  const hm = () => new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  function svPaint() {
+    const t = svErr ? '⚠️ 저장 실패 · 인터넷 확인 후 다시 저장' : pend.size ? '저장 중…' : svEdited ? '고친 내용이 있어요 · 저장을 눌러 주세요' : svAt ? '✓ 저장됨 ' + svAt : '고치면 바로 저장돼요';
+    document.querySelectorAll('.svst').forEach(e => { e.textContent = t; e.classList.toggle('need', svEdited || svErr); e.classList.toggle('ok', !svEdited && !svErr && !pend.size && !!svAt); });
+    document.querySelectorAll('[data-save]').forEach(b => b.classList.toggle('need', svEdited || svErr));
+  }
+  const saveBtn = () => '<button class="btn savebtn" data-save="1">💾 저장</button><span class="svst" aria-live="polite"></span>';
+  const w = (p, ok) => {
+    pend.add(p); svErr = false; svEdited = false; svPaint();   // 칸을 벗어나면(change) 바로 저장 → 주황 표시 끔
+    const done = p.then(() => { svAt = hm(); if (ok) toast(ok); }).catch(e => { svErr = true; toast('저장 실패: ' + ((e && e.code) || e)); report('관리자 저장', (e && e.code || '') + ' ' + (e && e.message || e)); });
+    done.then(() => { pend.delete(p); svPaint(); });
+    return done;
+  };
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.pane, .svpage, table.t.sv') && e.target.matches('input')) { svEdited = true; svPaint(); } });
+  async function saveNow() {
+    const a = document.activeElement; if (a && a.matches && a.matches('input, select')) a.blur();   // 쓰는 중인 칸 → change → 저장
+    await new Promise(r => setTimeout(r, 60));
+    svEdited = false; svPaint();
+    await Promise.allSettled([...pend]);
+    svAt = svErr ? svAt : hm(); svPaint();
+    toast(svErr ? '저장하지 못한 칸이 있어요 · 인터넷을 확인해 주세요' : '모두 저장했어요');
+  }
   function click(t) {
     const d = t.dataset, r = round();
     if (tab === 'repair' && !d.tab && ctx.rep.adminClick(t, { print, loadXl, box, fill, cellAll })) return;
@@ -349,6 +378,7 @@ export function setupAdmin(ctx) {
     if (d.bs && r) { const b = buyDoc(r), cur = b.st && b.st[d.id]; w(S.patch('inv_buy/' + r.id, { st: { [d.id]: cur === d.bs ? null : d.bs }, date: b.date || r.day })); return; }
     if (d.print && r) { print(d.print === 'buy' ? buyPaper(r) : roomPaper(r, d.print === 'office' ? '사무실' : '객실')); return; }
     if (d.xls && r) { xls(d.xls, r); return; }
+    if (d.save) { saveNow(); return; }
     if (d.iedit) { iEdit = !iEdit; ctx.redraw(); return; }
     if (d.hide) { const x = items().filter(i => i.id === d.hide)[0]; if (x) w(S.patch('inv_items/' + x.id, { use: false }), x.name + ' 뺐어요 (품목 · 창고 탭에서 다시 쓸 수 있어요)'); return; }
     if (d.ssync) {
@@ -480,5 +510,5 @@ export function setupAdmin(ctx) {
     } catch (e) { toast('엑셀을 만들지 못했어요: ' + (e && e.message || e)); report('엑셀', e && e.message || e); }
   }
 
-  return { start, stop, startWorker, render, click, change, _test: { settleRows: r => settleRows(r), round, tab: k => { tab = k; ctx.redraw(); } } };
+  return { start, stop, startWorker, render, click, change, svPaint, _test: { settleRows: r => settleRows(r), round, tab: k => { tab = k; ctx.redraw(); } } };
 }
