@@ -504,6 +504,14 @@ const text = p => p.evaluate(() => document.body.innerText);
   ok(sau.filter(x => /헤어젤/.test(x.name)).length === 2 && sau.filter(x => /헤어젤/.test(x.name)).map(x => x.name + '/' + x.unit).join(',') === '헤어젤 미장센 (BOX)/BOX,헤어젤(낱개)/EA', '헤어젤 중복 없음 (BOX · 낱개 따로) ' + sau.filter(x => /헤어젤/.test(x.name)).map(x => x.name + '/' + x.unit).join(','));
   ok(sa.get('inv_items/s01').name === '도루코 엠케이(스킨)' && sa.get('inv_items/s01').sso === 5, '기존 품목은 같은 ID 로 이름만 (지난 기록 이어짐)');
   ok(await waitFor(adm, () => document.querySelectorAll('input[data-k=carry]').length === 48, null, 5000), '결산 48줄');
+  // 근무자 '사우나 재고조사' 화면도 같은 48개 · 소모품 순서 묶음
+  await sn.goto('https://inv.test/'); await waitFor(sn, () => !!document.querySelector('[data-part]'));
+  await sn.fill('#nm', '이나'); await sn.press('#nm', 'Tab'); await sn.click('[data-part="사우나"]');
+  ok(await waitFor(sn, () => document.querySelectorAll('.item').length === 48, null, 8000), '근무자 사우나 재고조사도 48개 (' + await sn.locator('.item').count() + ')');
+  { const sec = await sn.evaluate(() => [...document.querySelectorAll('.sec')].map(e => e.textContent).join('|')); ok(sec === '화장품 · 헤어 · 바디로션|욕실 소모품|매트 · 타올 · 한약재|선납권 · 감열지 · 키밴드|빗 · 바가지 · 의자 · 드라이기|리필 · 디스펜서', '근무자 묶음 = 소모품 순서 ' + sec); }
+  { const t = await text(sn); ok(/도루코 엠케이\(로션\)/.test(t) && /꽃을 든 남자 옴므/.test(t) && /바디디스펜서\(이케아\)/.test(t), '근무자 화면 이름 = 소모품 이름'); }
+  await shot(sn, 'w8_sauna_sso');
+  await sn.click('[data-go=home]').catch(() => {});
   await adm.click('[data-ssync]'); ok(await waitFor(adm, () => /이미 수불서 소모품 48개 품목과 같아요/.test(document.body.innerText), null, 8000), '다시 누르면 ‘이미 같아요’');
   await adm.click('[data-ssync-cancel]');
   await adm.click('[data-iedit]'); await sleep(200);
