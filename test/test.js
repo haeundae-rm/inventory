@@ -514,6 +514,10 @@ const text = p => p.evaluate(() => document.body.innerText);
   await sn.goto('https://inv.test/?go=settle&from=cs'); await waitFor(sn, () => document.querySelectorAll('input[data-k=sq]').length === 48, null, 8000); await sleep(400);
   ok(await sn.locator('[data-ssync],[data-iedit]').count() === 0, '근무자 화면엔 품목 고치기 · 맞추기 단추 없음');
   await shot(sn, 'p2_settle'); await sn.evaluate(() => window.scrollTo(0, 1400)); await sleep(200); await shot(sn, 'p2b_settle');
+  ok(await sn.locator('[data-save]').count() === 1, '근무자 결산에도 💾 저장 단추');
+  { const c = sn.locator('input[data-k=sq]').first(); await c.fill('5'); await sn.click('[data-save]'); await sleep(900);
+    ok(/저장됨/.test(await sn.evaluate(() => document.querySelector('.svst').textContent)), '근무자: 저장 누르면 저장됨 (쓰던 칸 마저 저장)');
+    ok([...db.docs.values()].some(d => d.part === '사우나' && d.qty === 5 && d.by === '이나'), '근무자 입력 5 서버에 저장'); }
   await sn.goto('https://inv.test/?go=buy&from=cs'); await waitFor(sn, () => document.querySelectorAll('input[data-k=bq]').length === 48, null, 8000); await sleep(400);
   await shot(sn, 'p3_buy');
   await sn.click('[data-go=home]').catch(() => {});
@@ -529,6 +533,13 @@ const text = p => p.evaluate(() => document.body.innerText);
   await adm.setViewportSize({ width: 1280, height: 900 });
   { const nmI = adm.locator('input[data-k=iname][data-id=s01]'); await nmI.fill('도루코 엠케이(스킨) 350ml'); await nmI.press('Tab'); await sleep(500); }
   ok(sa.get('inv_items/s01').name === '도루코 엠케이(스킨) 350ml', '결산에서 품목 이름 바로 고침');
+  { const nmW = await adm.evaluate(() => { const i = [...document.querySelectorAll('input[data-k=iname]')]; return i.every(x => x.scrollWidth <= x.clientWidth + 1); }); ok(nmW, '품목 고치기: 모든 품목 이름이 칸 안에 다 보임'); }
+  // 💾 저장 단추
+  ok(await adm.locator('[data-save]').count() === 1, '결산에 💾 저장 단추');
+  { const c = adm.locator('input[data-k=carry]').nth(2); await c.fill('7'); await sleep(100);
+    ok(await adm.evaluate(() => document.querySelector('[data-save]').classList.contains('need') && /저장을 눌러/.test(document.querySelector('.svst').textContent)), '고치는 중이면 저장 단추가 주황 · ‘저장을 눌러 주세요’');
+    await adm.click('[data-save]'); await sleep(900);
+    ok(await adm.evaluate(() => !document.querySelector('[data-save]').classList.contains('need') && /저장됨/.test(document.querySelector('.svst').textContent)), '저장 누르면 ‘✓ 저장됨 시각’ ' + await adm.evaluate(() => document.querySelector('.svst').textContent)); }
   await adm.fill('#new-사우나', '시험 품목'); await adm.click('[data-add=사우나]'); await sleep(500);
   ok([...sa.keys()].some(k => k.startsWith('inv_items/') && sa.get(k).name === '시험 품목'), '결산에서 품목 추가');
   { const id = [...sa.keys()].find(k => k.startsWith('inv_items/') && sa.get(k).name === '시험 품목').split('/')[1]; await adm.click('[data-hide="' + id + '"]'); await sleep(500); ok(sa.get('inv_items/' + id).use === false, '빼기 = 숨김 (지우지 않음)'); }
