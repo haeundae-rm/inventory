@@ -79,6 +79,7 @@ function makeDb() {
     if (c === 'inv_repairs' && flags.denyRepairs) return false;
     if (c === 'inv_errors') return isAdmin(uid);
     if (['inv_items', 'inv_buy', 'inv_rounds', 'inv_counts', 'inv_repairs'].includes(c)) return signedIn(uid);
+    if (c === 'subul') return isAdmin(uid);   // 수불서 (소장 · 부소장)
     return false;
   }
   const out = (path, data) => ({ path, data });

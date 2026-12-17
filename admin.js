@@ -140,13 +140,79 @@ export function setupAdmin(ctx) {
     return '<div class="note"><b>세는 것은 재고 하나만.</b> 전월이월 = 지난달 조사값, 당월입고 = 지난달 구매신청서에서 \'입고 완료\' 표시한 수량이 자동으로 들어가요. ' +
       '<b>당월출고 = 전월이월 + 당월입고 − 당월재고</b> 로 계산돼요. 흰 칸은 직접 고칠 수 있어요 (고친 칸은 \'직접\').<br><b>당월재고</b>는 근무자가 재고조사 앱 \'사우나 재고조사\'에서 넣은 값이 들어와요. 여기서 바로 고쳐도 돼요.' +
       (first ? '<br><b>첫 달이라 지난달 기록이 없어요</b> → 전월이월을 지금 쓰시는 세부결산 엑셀의 숫자로 한 번만 넣어 주세요.' : '') + '</div>' +
-      '<div class="tools"><button class="btn" data-xls="settle">엑셀 내려받기 (소모품 세부결산 양식)</button>' + (cntReady ? '' : '<span class="s">불러오는 중…</span>') + '</div>' +
+      '<div class="tools"><button class="btn" data-xls="settle">엑셀 내려받기 (소모품 세부결산 양식)</button>' + itemTools() + (cntReady ? '' : '<span class="s">불러오는 중…</span>') + '</div>' + syncBand() +
       '<div class="scroll"><table class="t sv">' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>전월이월</th><th>당월입고</th><th>당월출고 (자동)</th><th>당월재고 (입력)</th></tr></thead><tbody>' +
-      rows.map(o => '<tr><td class="n no">' + o.no + '</td><td class="nm" data-no="' + o.no + '" data-u="' + esc(o.x.unit) + '">' + esc(o.x.name) + '</td><td class="c un" data-l="단위">' + esc(o.x.unit) + '</td>' +
+      rows.map(o => '<tr><td class="n no">' + o.no + '</td>' + nmCells(o.x, o.no) +
         '<td class="n" data-l="전월이월"><span class="src">' + o.c.src + '</span><input class="ni" data-k="carry" data-id="' + o.x.id + '" value="' + o.c.v + '"' + (lock ? ' disabled' : '') + '></td>' +
         '<td class="n" data-l="당월입고"><span class="src">' + o.b.src + '</span><input class="ni" data-k="inb" data-id="' + o.x.id + '" value="' + o.b.v + '"' + (lock ? ' disabled' : '') + '></td>' +
         '<td class="n ' + (o.out !== undefined && o.out < 0 ? 'bad' : 'auto') + '" data-l="당월출고 (자동)">' + (o.out === undefined ? '—' : o.out + (o.out < 0 ? ' ⚠' : '')) + '</td>' +
-        '<td class="n" data-l="당월재고 (입력)"><input class="ni" data-k="sq" data-id="' + o.x.id + '" value="' + n0(o.q) + '" placeholder="안 셈"' + (lock ? ' disabled' : '') + '></td></tr>').join('') + '</tbody></table></div>';
+        '<td class="n" data-l="당월재고 (입력)"><input class="ni" data-k="sq" data-id="' + o.x.id + '" value="' + n0(o.q) + '" placeholder="안 셈"' + (lock ? ' disabled' : '') + '></td></tr>').join('') + '</tbody></table></div>' + itemAddRow();
+  }
+
+  // ---------- ✏️ 결산 · 구매신청서에서 바로 품목 고치기 + 📋 수불서 소모품과 맞추기 (12/17, 소장 · 부소장만)
+  let iEdit = false, syncPlan = null, syncBusy = false;
+  const canEdit = () => !!(ctx.canEdit && ctx.canEdit());
+  function nmCells(x, no) {
+    if (!(iEdit && canEdit())) return '<td class="nm" data-no="' + no + '" data-u="' + esc(x.unit) + '">' + esc(x.name) + '</td><td class="c un" data-l="단위">' + esc(x.unit) + '</td>';
+    return '<td class="nm ed" data-no="' + no + '"><div class="ie"><input class="ti" data-k="iname" data-id="' + x.id + '" value="' + esc(x.name) + '" aria-label="품목 이름">' +
+      '<button class="mini" data-hide="' + x.id + '" title="이 품목 빼기 (품목 · 창고 탭에서 다시 쓸 수 있어요)">빼기</button></div></td>' +
+      '<td class="c un" data-l="단위"><input class="ti tu" data-k="iunit" data-id="' + x.id + '" value="' + esc(x.unit) + '" aria-label="단위"></td>';
+  }
+  function itemTools() {
+    if (!canEdit()) return '';
+    return '<button class="btn ghost" data-iedit="1" aria-pressed="' + iEdit + '">✏️ 품목 고치기</button><button class="btn ghost" data-ssync="1"' + (syncBusy ? ' disabled' : '') + '>📋 수불서 소모품과 맞추기</button>';
+  }
+  function itemAddRow() {
+    if (!(iEdit && canEdit())) return '';
+    return '<div class="tools"><input id="new-사우나" class="ti" placeholder="새 품목 이름 (맨 아래에 붙어요)" style="max-width:260px"><button class="btn" data-add="사우나">＋ 품목 추가</button><span class="s">이름 · 단위 칸을 고치면 바로 저장돼요 (결산 · 구매신청서 · 재고조사 모두 같이 바뀜)</span></div>';
+  }
+  function syncBand() {
+    if (!syncPlan) return '';
+    const p = syncPlan; if (p.err) return '<div class="band err"><b>수불서 소모품을 읽지 못했어요.</b> ' + esc(p.err) + '<button class="btn" data-ssync-cancel="1">닫기</button></div>';
+    const up = p.ops.filter(o => o.k === 'upd' && o.ch.name), nw = p.ops.filter(o => o.k === 'new'), hd = p.ops.filter(o => o.k === 'hide');
+    if (!p.ops.length) return '<div class="band ok"><b>이미 수불서 소모품 ' + p.rows + '개 품목과 같아요.</b><button class="btn" data-ssync-cancel="1">닫기</button></div>';
+    const li = (L, f) => L.length ? '<ul class="sync">' + L.map(f).join('') + '</ul>' : '';
+    return '<div class="band warn sync"><b>수불서 소모품(' + p.rows + '개)에 맞춰 이렇게 바꿔요</b> — 소모품 시트는 그대로, 결산 · 구매신청서 · 재고조사 품목만 바뀌어요.' +
+      (up.length ? '<div><b>이름 맞춤 ' + up.length + '개</b>' + li(up, o => '<li>' + esc(o.from) + ' → <b>' + esc(o.to) + '</b></li>') + '</div>' : '') +
+      (nw.length ? '<div><b>새로 넣음 ' + nw.length + '개</b> (소모품에는 있는데 빠져 있던 품목)' + li(nw, o => '<li>' + esc(o.to) + '</li>') + '</div>' : '') +
+      (hd.length ? '<div><b>뺌 ' + hd.length + '개</b> (소모품에 없는 품목 · 지우지 않고 숨김)' + li(hd, o => '<li>' + esc(o.from) + '</li>') + '</div>' : '') +
+      '<div class="tools"><button class="btn" data-ssync-apply="1">이대로 맞추기</button><button class="btn ghost" data-ssync-cancel="1">취소</button></div></div>';
+  }
+  // 수불서 '사우나 소모품' 시트 줄(행) → 지금 쓰던 재고조사 품목 (지난 기록이 이어지도록 같은 ID). 없으면 새로 만듦. 한 번 맞추면 품목에 sso(행 번호)가 남아 다음부터는 그걸로 찾음
+  const SSO_MAP = { 4: 's02', 5: 's01', 10: 's03', 11: 's04', 12: 's05', 13: 's06', 15: 's10', 16: 's07', 17: 's12', 18: 's17', 19: 's11', 20: 's31', 21: 's13', 22: 's14', 24: 's15', 25: 's18', 26: 's16',
+    28: 's32', 29: 's33', 32: 's19', 33: 's20', 34: 's21', 37: 's29', 38: 's34', 39: 's25', 40: 's27', 41: 's26', 42: 's22', 43: 's23', 44: 's24', 46: 's30', 47: 's28', 48: 's09', 49: 's08' };
+  const SSO_UNIT = { 19: 'BOX', 21: 'BOX', 25: 'BOX' };
+  async function ssoRows() {
+    const res = await fetch(ctx.ssoUrl || '../hub/subul/att/sso.json', { cache: 'no-store' }); if (!res.ok) throw new Error('양식 파일 ' + res.status);
+    const t = await res.json(), sh = t.sheets[0];
+    let ov = {};
+    try { const d = await S.get('subul/att_sso', true); if (d && d.json) ov = (JSON.parse(d.json).v || {})[sh.name] || {}; }
+    catch (e) { throw new Error('소장 · 부소장 계정으로 열어 주세요 (' + ((e && e.code) || e) + ')'); }
+    const val = a => (a in ov ? ov[a] : (sh.cells[a] ? sh.cells[a].v : null));
+    const out = [];
+    for (let r = 1; r <= sh.rows; r++) { const no = val('A' + r), nm = val('B' + r); if (typeof no === 'number' && nm !== null && String(nm).trim()) out.push({ row: r, no, name: String(nm).trim() }); }
+    return out;
+  }
+  function planSync(rows) {
+    const all = items().filter(x => x.part === '사우나'), byId = {}; all.forEach(x => { byId[x.id] = x; });
+    const seed = {}; seedItems().forEach(x => { seed[x.id] = x.data; });
+    const used = new Set(), ops = [];
+    rows.forEach((o, i) => {
+      const order = i + 1, unitFix = SSO_UNIT[o.row];
+      let x = all.filter(y => y.sso === o.row && !used.has(y.id))[0] || (SSO_MAP[o.row] && !used.has(SSO_MAP[o.row]) ? byId[SSO_MAP[o.row]] : null);
+      if (x) {
+        used.add(x.id); const ch = {};
+        if (x.name !== o.name) ch.name = o.name; if (x.order !== order) ch.order = order; if (x.sso !== o.row) ch.sso = o.row; if (x.use === false) ch.use = true;
+        if (unitFix && x.unit !== unitFix) ch.unit = unitFix;
+        if (Object.keys(ch).length) ops.push({ k: 'upd', id: x.id, ch, from: x.name, to: o.name });
+      } else {
+        const id = SSO_MAP[o.row] && !byId[SSO_MAP[o.row]] ? SSO_MAP[o.row] : 'ss' + String(o.row).padStart(2, '0'), sd = seed[id] || {};
+        used.add(id);
+        ops.push({ k: 'new', id, data: { part: '사우나', order, name: o.name, unit: unitFix || (/\(BOX\)/i.test(o.name) ? 'BOX' : (sd.unit || 'EA')), wh: '', code: sd.code || '', memo: sd.memo || '', use: true, sso: o.row }, to: o.name });
+      }
+    });
+    all.filter(x => !used.has(x.id) && x.use !== false).forEach(x => ops.push({ k: 'hide', id: x.id, from: x.name }));
+    return { rows: rows.length, ops };
   }
 
   // 결산 · 구매신청서 표의 앞 세 칸(번호 · 품목 · 단위)은 폭을 똑같이 (12/10 — 두 화면 품목 줄이 같은 자리에)
@@ -171,9 +237,9 @@ export function setupAdmin(ctx) {
     return '<div class="note"><b>현재 재고는 이번 조사 숫자가 자동으로 들어가요.</b> 구매수량만 적으면 오른쪽 신청서가 바로 바뀌어요. 줄 색은 긴급(초록) · 입고 완료(노랑) · 미입고(빨강)만, 나머지는 흰 바탕이에요. ' +
       '물건이 들어오면 \'입고 완료\'를 눌러 주세요 → 다음 달 결산의 \'당월입고\'로 자동으로 들어가요.</div>' +
       '<div class="tools"><label class="s">신청 일자 <input type="date" data-k="bdate" value="' + esc(b.date || r.day) + '"></label>' +
-      '<button class="btn blue" data-print="buy">인쇄 · PDF 저장</button><button class="btn ghost" data-xls="buy">엑셀 내려받기</button><span class="s">' + n + '개 품목 신청</span></div>' +
+      '<button class="btn blue" data-print="buy">인쇄 · PDF 저장</button><button class="btn ghost" data-xls="buy">엑셀 내려받기</button>' + itemTools() + '<span class="s">' + n + '개 품목 신청</span></div>' + syncBand() + itemAddRow() +
       '<div class="split"><div class="scroll"><table class="t sv">' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>현재 재고 (조사)</th><th>구매수량</th><th>표시</th></tr></thead><tbody>' +
-      L.map((x, i) => '<tr><td class="n no">' + (i + 1) + '</td><td class="nm" data-no="' + (i + 1) + '" data-u="' + esc(x.unit) + '">' + esc(x.name) + '</td><td class="c un" data-l="단위">' + esc(x.unit) + '</td><td class="n auto" data-l="현재 재고 (조사)">' + (qty(r, x.id) === undefined ? '<span class="s">안 셈</span>' : qty(r, x.id)) + '</td>' +
+      L.map((x, i) => '<tr><td class="n no">' + (i + 1) + '</td>' + nmCells(x, i + 1) + '<td class="n auto" data-l="현재 재고 (조사)">' + (qty(r, x.id) === undefined ? '<span class="s">안 셈</span>' : qty(r, x.id)) + '</td>' +
         '<td data-l="구매수량"><input class="ni" data-k="bq" data-id="' + x.id + '" value="' + n0(b.qty && b.qty[x.id]) + '" placeholder="0"></td>' +
         '<td class="st"><div class="stb">' + sb(x.id, 'g') + sb(x.id, 'y') + sb(x.id, 'r') + '</div></td></tr>').join('') + '</tbody></table></div>' +
       '<div class="pwrap"><div class="pscale">' + buyPaper(r) + '</div></div></div>';
@@ -283,6 +349,20 @@ export function setupAdmin(ctx) {
     if (d.bs && r) { const b = buyDoc(r), cur = b.st && b.st[d.id]; w(S.patch('inv_buy/' + r.id, { st: { [d.id]: cur === d.bs ? null : d.bs }, date: b.date || r.day })); return; }
     if (d.print && r) { print(d.print === 'buy' ? buyPaper(r) : roomPaper(r, d.print === 'office' ? '사무실' : '객실')); return; }
     if (d.xls && r) { xls(d.xls, r); return; }
+    if (d.iedit) { iEdit = !iEdit; ctx.redraw(); return; }
+    if (d.hide) { const x = items().filter(i => i.id === d.hide)[0]; if (x) w(S.patch('inv_items/' + x.id, { use: false }), x.name + ' 뺐어요 (품목 · 창고 탭에서 다시 쓸 수 있어요)'); return; }
+    if (d.ssync) {
+      syncBusy = true; ctx.redraw();
+      ssoRows().then(rows => { syncPlan = planSync(rows); }).catch(e => { syncPlan = { err: (e && e.message) || String(e) }; }).then(() => { syncBusy = false; ctx.redraw(); });
+      return;
+    }
+    if (d.ssyncCancel) { syncPlan = null; ctx.redraw(); return; }
+    if (d.ssyncApply && syncPlan && syncPlan.ops) {
+      const ops = syncPlan.ops; syncPlan = null;
+      Promise.all(ops.map(o => o.k === 'new' ? S.set('inv_items/' + o.id, o.data) : o.k === 'hide' ? S.patch('inv_items/' + o.id, { use: false }) : S.patch('inv_items/' + o.id, o.ch)))
+        .then(() => toast('수불서 소모품 품목에 맞췄어요 (' + ops.length + '곳)')).catch(e => { toast('맞추기가 막혔어요: ' + ((e && e.code) || e)); report('소모품 맞추기', (e && e.code) || String(e)); });
+      ctx.redraw(); return;
+    }
     if (d.add) {
       const inp = document.getElementById('new-' + d.add), nm = (inp.value || '').trim(); if (!nm) { toast('새 품목 이름을 적어 주세요'); inp.focus(); return; }
       const L = items().filter(x => x.part === d.add), order = L.reduce((a, x) => Math.max(a, x.order || 0), 0) + 1;

@@ -5,7 +5,7 @@ import { WAREHOUSES, SAUNA_GROUPS } from './items.js';
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2026.12.14-5';
+const APP_VER = '2026.12.17-1';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -439,7 +439,7 @@ const REP = setupRepairs({
 });
 const ADM = setupAdmin({
   S, esc, toast, report, seoulDate, latest, sortItems, WAREHOUSES,
-  items: () => items, rounds: () => rounds, user: () => user,
+  items: () => items, rounds: () => rounds, user: () => user, canEdit: () => !!(user && isAdm),
   who: () => (ADMINS.filter(a => user && a.uid === user.uid)[0] || {}).label || '',
   redraw: () => { if ((mode === 'admin' && isAdm) || (mode === 'worker' && screen === 'sv')) { if (typing()) { renderLater = true; return; } const y = window.scrollY; render(); window.scrollTo(0, y); } },
   ver: APP_VER, rep: REP, embed: EMBED, name: () => name

@@ -21,6 +21,7 @@ async function phone(browser, name, vp, touch) {
     if (u.host === 'inv.test') {
       let p = u.pathname.replace(/^\/+/, '') || 'index.html';
       if (p === 'store.js') p = 'test/fake_store.js';
+      if (p === 'hub/subul/att/sso.json') p = 'test/fixtures/sso.json';   // 수불서 사우나 소모품 양식 (허브 저장소 복사본)
       const f = path.join(ROOT, p);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
       return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
@@ -487,6 +488,34 @@ const text = p => p.evaluate(() => document.body.innerText);
   console.log('    dec1', JSON.stringify(dec1));
   ok(dec1[0] === '43' && /지난달/.test(dec1[1]), '12월 전월이월 = 11월 마감 재고 43 (지난달)');
   ok(dec1[2] === '20' && /입고 완료/.test(dec1[3]), '12월 당월입고 = 11월 구매 20 (입고 완료)');
+
+  console.log('8-5. 사우나 품목: 수불서 소모품과 맞추기 · 결산에서 바로 고치기 (12/17)');
+  // 수불서에 저장된 소모품 시트 (17번 '헤어젤' 이름만 고쳐 둠 → 맞추기가 저장본 이름을 따르는지)
+  db.docs.set('subul/att_sso', { json: JSON.stringify({ v: { '소모품': { B20: '헤어젤(낱개)' } } }), by: 'x' });
+  await adm.evaluate(() => window.__invAdm._test.tab('settle')); await sleep(400);
+  ok(await adm.locator('[data-ssync]').count() === 1 && await adm.locator('[data-iedit]').count() === 1, '결산에 ‘품목 고치기’ · ‘수불서 소모품과 맞추기’ 단추');
+  await adm.click('[data-ssync]');
+  ok(await waitFor(adm, () => !!document.querySelector('.band.sync [data-ssync-apply]'), null, 8000), '맞추기 미리 보기 ' + (await adm.evaluate(() => (document.querySelector('.band') || {}).innerText || '').catch(() => '')).slice(0, 200));
+  const pv = await adm.evaluate(() => document.querySelector('.band.sync').innerText);
+  ok(/새로 넣음 14개/.test(pv) && /헤어젤\(낱개\)/.test(pv) && /도루코 엠케이\(로션\)/.test(pv), '미리 보기: 빠진 14개 새로 · 이름 맞춤 (저장본 이름 헤어젤(낱개))');
+  await adm.click('[data-ssync-apply]'); await sleep(1200);
+  const sa = db.docs; const sau = [...sa.keys()].filter(k => k.startsWith('inv_items/') && sa.get(k).part === '사우나' && sa.get(k).use !== false).map(k => sa.get(k)).sort((a, b) => a.order - b.order);
+  ok(sau.length === 48 && sau[0].name === '도루코 엠케이(로션)' && sau[47].name === '바디디스펜서(이케아)', '사우나 품목 48개 = 소모품 순서 그대로 (' + sau.length + ')');
+  ok(sau.filter(x => /헤어젤/.test(x.name)).length === 2 && sau.filter(x => /헤어젤/.test(x.name)).map(x => x.name + '/' + x.unit).join(',') === '헤어젤 미장센 (BOX)/BOX,헤어젤(낱개)/EA', '헤어젤 중복 없음 (BOX · 낱개 따로) ' + sau.filter(x => /헤어젤/.test(x.name)).map(x => x.name + '/' + x.unit).join(','));
+  ok(sa.get('inv_items/s01').name === '도루코 엠케이(스킨)' && sa.get('inv_items/s01').sso === 5, '기존 품목은 같은 ID 로 이름만 (지난 기록 이어짐)');
+  ok(await waitFor(adm, () => document.querySelectorAll('input[data-k=carry]').length === 48, null, 5000), '결산 48줄');
+  await adm.click('[data-ssync]'); ok(await waitFor(adm, () => /이미 수불서 소모품 48개 품목과 같아요/.test(document.body.innerText), null, 8000), '다시 누르면 ‘이미 같아요’');
+  await adm.click('[data-ssync-cancel]');
+  await adm.click('[data-iedit]'); await sleep(200);
+  { const nmI = adm.locator('input[data-k=iname][data-id=s01]'); await nmI.fill('도루코 엠케이(스킨) 350ml'); await nmI.press('Tab'); await sleep(500); }
+  ok(sa.get('inv_items/s01').name === '도루코 엠케이(스킨) 350ml', '결산에서 품목 이름 바로 고침');
+  await adm.fill('#new-사우나', '시험 품목'); await adm.click('[data-add=사우나]'); await sleep(500);
+  ok([...sa.keys()].some(k => k.startsWith('inv_items/') && sa.get(k).name === '시험 품목'), '결산에서 품목 추가');
+  { const id = [...sa.keys()].find(k => k.startsWith('inv_items/') && sa.get(k).name === '시험 품목').split('/')[1]; await adm.click('[data-hide="' + id + '"]'); await sleep(500); ok(sa.get('inv_items/' + id).use === false, '빼기 = 숨김 (지우지 않음)'); }
+  await adm.evaluate(() => window.__invAdm._test.tab('buy')); await sleep(300);
+  ok(await adm.locator('input[data-k=iname]').count() === 48 && await adm.locator('input[data-k=bq]').count() === 48, '구매신청서도 같은 48줄 · 고치기 칸');
+  await adm.click('[data-iedit]'); await sleep(200);
+  ok(await adm.locator('input[data-k=iname]').count() === 0, '고치기 끄면 보통 표');
 
   console.log('9. 화면 오류 · 넓이');
   for (const [p, n] of [[adm, '관리자'], [hm, '하우스맨'], [sn, '사우나'], [off, '사무실(터치)']]) ok(p.errs.length === 0, n + ' 화면 오류 0건' + (p.errs.length ? ' ' + p.errs.join(' | ') : ''));
