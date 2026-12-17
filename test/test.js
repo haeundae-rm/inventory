@@ -511,6 +511,11 @@ const text = p => p.evaluate(() => document.body.innerText);
   { const sec = await sn.evaluate(() => [...document.querySelectorAll('.sec')].map(e => e.textContent).join('|')); ok(sec === '화장품 · 헤어 · 바디로션|욕실 소모품|매트 · 타올 · 한약재|선납권 · 감열지 · 키밴드|빗 · 바가지 · 의자 · 드라이기|리필 · 디스펜서', '근무자 묶음 = 소모품 순서 ' + sec); }
   { const t = await text(sn); ok(/도루코 엠케이\(로션\)/.test(t) && /꽃을 든 남자 옴므/.test(t) && /바디디스펜서\(이케아\)/.test(t), '근무자 화면 이름 = 소모품 이름'); }
   await shot(sn, 'w8_sauna_sso');
+  await sn.goto('https://inv.test/?go=settle&from=cs'); await waitFor(sn, () => document.querySelectorAll('input[data-k=sq]').length === 48, null, 8000); await sleep(400);
+  ok(await sn.locator('[data-ssync],[data-iedit]').count() === 0, '근무자 화면엔 품목 고치기 · 맞추기 단추 없음');
+  await shot(sn, 'p2_settle'); await sn.evaluate(() => window.scrollTo(0, 1400)); await sleep(200); await shot(sn, 'p2b_settle');
+  await sn.goto('https://inv.test/?go=buy&from=cs'); await waitFor(sn, () => document.querySelectorAll('input[data-k=bq]').length === 48, null, 8000); await sleep(400);
+  await shot(sn, 'p3_buy');
   await sn.click('[data-go=home]').catch(() => {});
   await adm.click('[data-ssync]'); ok(await waitFor(adm, () => /이미 수불서 소모품 48개 품목과 같아요/.test(document.body.innerText), null, 8000), '다시 누르면 ‘이미 같아요’');
   await adm.click('[data-ssync-cancel]');
