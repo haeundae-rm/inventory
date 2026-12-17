@@ -520,6 +520,13 @@ const text = p => p.evaluate(() => document.body.innerText);
   await adm.click('[data-ssync]'); ok(await waitFor(adm, () => /이미 수불서 소모품 48개 품목과 같아요/.test(document.body.innerText), null, 8000), '다시 누르면 ‘이미 같아요’');
   await adm.click('[data-ssync-cancel]');
   await adm.click('[data-iedit]'); await sleep(200);
+  for (const [w, nm] of [[1150, 'e1_settle_edit_1150'], [1400, 'e1_settle_edit_1400'], [800, 'e1_settle_edit_800']]) {
+    await adm.setViewportSize({ width: w, height: 800 }); await sleep(200);
+    const iw = await adm.evaluate(() => Math.min(...[...document.querySelectorAll('input[data-k=iname]')].map(i => i.getBoundingClientRect().width)));
+    ok(iw >= 200, w + 'px: 품목 고치기 칸 넓이 ' + Math.round(iw) + 'px (줄어들지 않음)');
+    await shot(adm, nm);
+  }
+  await adm.setViewportSize({ width: 1280, height: 900 });
   { const nmI = adm.locator('input[data-k=iname][data-id=s01]'); await nmI.fill('도루코 엠케이(스킨) 350ml'); await nmI.press('Tab'); await sleep(500); }
   ok(sa.get('inv_items/s01').name === '도루코 엠케이(스킨) 350ml', '결산에서 품목 이름 바로 고침');
   await adm.fill('#new-사우나', '시험 품목'); await adm.click('[data-add=사우나]'); await sleep(500);
@@ -527,6 +534,17 @@ const text = p => p.evaluate(() => document.body.innerText);
   { const id = [...sa.keys()].find(k => k.startsWith('inv_items/') && sa.get(k).name === '시험 품목').split('/')[1]; await adm.click('[data-hide="' + id + '"]'); await sleep(500); ok(sa.get('inv_items/' + id).use === false, '빼기 = 숨김 (지우지 않음)'); }
   await adm.evaluate(() => window.__invAdm._test.tab('buy')); await sleep(300);
   ok(await adm.locator('input[data-k=iname]').count() === 48 && await adm.locator('input[data-k=bq]').count() === 48, '구매신청서도 같은 48줄 · 고치기 칸');
+  for (const [w, nm] of [[1150, 'e2_buy_edit_1150'], [800, 'e2_buy_edit_800'], [390, 'e2_buy_edit_390']]) {
+    await adm.setViewportSize({ width: w, height: 800 }); await sleep(200);
+    const iw = await adm.evaluate(() => Math.min(...[...document.querySelectorAll('input[data-k=iname]')].map(i => i.getBoundingClientRect().width)));
+    ok(iw >= (w < 700 ? 180 : 200), w + 'px: 구매신청서 품목 칸 넓이 ' + Math.round(iw) + 'px');
+    await shot(adm, nm);
+  }
+  await adm.evaluate(() => window.__invAdm._test.tab('settle')); await sleep(300);
+  await adm.setViewportSize({ width: 390, height: 800 }); await sleep(200);
+  { const iw = await adm.evaluate(() => Math.min(...[...document.querySelectorAll('input[data-k=iname]')].map(i => i.getBoundingClientRect().width))); ok(iw >= 180, '390px: 결산 품목 칸 넓이 ' + Math.round(iw) + 'px'); ok(await adm.locator('input[data-k=iunit]').first().isVisible(), '휴대폰에서도 단위 고치기 칸 보임'); await shot(adm, 'e1_settle_edit_390'); }
+  await adm.setViewportSize({ width: 1280, height: 900 });
+  await adm.evaluate(() => window.__invAdm._test.tab('buy')); await sleep(300);
   await adm.click('[data-iedit]'); await sleep(200);
   ok(await adm.locator('input[data-k=iname]').count() === 0, '고치기 끄면 보통 표');
 

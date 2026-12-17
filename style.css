@@ -167,7 +167,7 @@ table.t tr.skip td .ti{background:#ECEEF1;color:#8A94A3}
 .nowrap{white-space:nowrap}
 .ni{width:78px;font:700 15px var(--f-num);padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;text-align:right}
 .ni:disabled{background:#F1F3F6;color:var(--muted)}
-.ti{font:500 14px var(--f-body);padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;width:100%;min-width:120px}
+.ti{font:500 14px var(--f-body);padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;width:100%;min-width:170px}
 .ti.u{min-width:52px;width:64px}
 .tools .ti{width:auto;min-width:200px;min-height:46px;font-size:15px}
 table.t select{font:500 14px var(--f-body);padding:5px;border:1.5px solid var(--line);border-radius:8px}
@@ -307,7 +307,9 @@ body.svpage .pwrap{overflow-x:auto}
 
 
 /* 결산 · 구매신청서 품목 고치기 · 소모품 맞추기 (12/17) */
+table.t.sv td.ed{min-width:300px}
 table.t.sv td.ed .ie{display:flex;gap:6px;align-items:center}
+table.t.sv td.ed .ie .ti{flex:1 1 auto;min-width:230px}
 table.t.sv .ti{width:100%;min-width:0;font:600 14px var(--f-body);padding:6px 8px;border:1.5px solid #9DB7E0;border-radius:8px;background:#fff}
 table.t.sv .ti.tu{width:60px;text-align:center}
 .mini{flex:none;font:600 12px var(--f-body);padding:5px 8px;border-radius:8px;border:1px solid #E5A3A3;background:#FFF5F5;color:#B42318;cursor:pointer}
@@ -315,6 +317,6 @@ input.ti#new-사우나{font:600 14px var(--f-body);padding:8px 10px;border:1.5px
 .band.sync ul.sync{margin:4px 0 8px 18px;padding:0;columns:2;font-size:13px}
 .band.sync>div{margin-top:6px}
 .btn[aria-pressed=true]{background:var(--navy);color:#fff}
-@media(max-width:700px){table.t.sv td.ed{grid-column:1/-1}.band.sync ul.sync{columns:1}}
+@media(max-width:700px){table.t.sv td.ed{grid-column:1/-1;min-width:0}table.t.sv td.ed .ie{width:100%}table.t.sv td.ed .ie .ti{min-width:0}table.t.sv td.un:has(.ti){display:flex;grid-column:1/-1}table.t.sv td.un:has(.ti)::before{content:'단위';font:500 13px var(--f-body);color:var(--muted)}table.t.sv td.un .ti.tu{width:90px}.band.sync ul.sync{columns:1}}
 .band.warn.sync{display:block;background:#FFF8E1;border:1px solid #F0C48A;border-radius:12px;color:var(--ink);margin:0 0 10px}
 .band.ok{background:#E9F7EF;border:1px solid #9BD3AE;border-radius:12px;margin:0 0 10px}
