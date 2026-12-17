@@ -1,11 +1,11 @@
 // 재고조사 앱 (Firebase) — 근무자(하우스맨 · 사우나 근무자) 휴대폰 화면 + 관리자 로그인 · 공통 도구
 // 2026-11-07 첫 버전. 데이터 읽기·쓰기는 store.js 한 곳, 관리자 화면은 admin.js 한 모듈 (나중에 '객실 통합 관리' 메뉴로 옮기기 쉽게)
 import * as S from './store.js';
-import { WAREHOUSES, SAUNA_GROUPS } from './items.js';
+import { WAREHOUSES, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js';
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2026.12.17-1';
+const APP_VER = '2026.12.17-2';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -184,7 +184,7 @@ function countV(m) {
   let rows = '';
   if (!cntReady) rows = '<div class="notice">기록을 불러오는 중이에요…</div>';
   else if (!shown.length) rows = '<div class="card alldone">이 목록은 다 셌어요 👍</div>';
-  else if (part === '사우나') SAUNA_GROUPS.forEach(([a, b, g]) => { const l = shown.filter(x => x.order >= a && x.order <= b); if (l.length) rows += '<div class="sec">' + g + '</div>' + l.map(itemV).join(''); });
+  else if (part === '사우나') (L.some(x => x.sso) ? SAUNA_GROUPS_SSO : SAUNA_GROUPS).forEach(([a, b, g]) => { const l = shown.filter(x => x.order >= a && x.order <= b); if (l.length) rows += '<div class="sec">' + g + '</div>' + l.map(itemV).join(''); });
   else rows = shown.map(itemV).join('');
   m.innerHTML = '<div class="stick"><div class="card head" id="head"></div>' +
     '<div class="chips"><button class="chip ' + (filter === 'all' ? 'on' : '') + '" data-f="all">전체</button><button class="chip ' + (filter === 'left' ? 'on' : '') + '" data-f="left">안 센 것만</button>' +
