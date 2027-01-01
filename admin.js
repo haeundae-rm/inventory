@@ -331,6 +331,15 @@ export function setupAdmin(ctx) {
     done.then(() => { pend.delete(p); svPaint(); });
     return done;
   };
+  // ⌨️ 엑셀처럼 (1/1 부소장 「전체적으로 비슷하게」): Enter · ↓ 아래 줄 같은 칸, ↑ 위 줄 — 칸을 옮기면 그 칸은 바로 저장 (change)
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (!(t && t.matches && t.matches('table.t.sv input[data-k]')) || e.isComposing) return;
+    if (!['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+    const k = t.dataset.k, tb = t.closest('tbody') || t.closest('table'), all = [...tb.querySelectorAll('input[data-k="' + k + '"]:not([disabled])')];
+    const i = all.indexOf(t), n = all[i + (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey) ? -1 : 1)];
+    e.preventDefault(); if (!n) { t.blur(); return; }
+    n.focus(); if (n.select) n.select(); n.scrollIntoView({ block: 'nearest' });
+  });
   document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.pane, .svpage, table.t.sv') && e.target.matches('input')) { svEdited = true; svPaint(); } });
   async function saveNow() {
     const a = document.activeElement; if (a && a.matches && a.matches('input, select')) a.blur();   // 쓰는 중인 칸 → change → 저장

@@ -536,6 +536,9 @@ const text = p => p.evaluate(() => document.body.innerText);
   { const nmW = await adm.evaluate(() => { const i = [...document.querySelectorAll('input[data-k=iname]')]; return i.every(x => x.scrollWidth <= x.clientWidth + 1); }); ok(nmW, '품목 고치기: 모든 품목 이름이 칸 안에 다 보임'); }
   // 💾 저장 단추
   ok(await adm.locator('[data-save]').count() === 1, '결산에 💾 저장 단추');
+  { const c0 = adm.locator('input[data-k=carry]').nth(3); await c0.click(); await adm.keyboard.press('Enter');
+    ok(await adm.evaluate(() => { const L = [...document.querySelectorAll('input[data-k=carry]')]; return L.indexOf(document.activeElement); }) === 4, 'Enter → 아래 줄 같은 칸 (엑셀처럼)');
+    await adm.keyboard.press('ArrowUp'); ok(await adm.evaluate(() => [...document.querySelectorAll('input[data-k=carry]')].indexOf(document.activeElement)) === 3, '↑ → 위 줄'); await adm.keyboard.press('Escape'); await adm.evaluate(() => document.activeElement.blur()); }
   { const c = adm.locator('input[data-k=carry]').nth(2); await c.fill('7'); await sleep(100);
     ok(await adm.evaluate(() => document.querySelector('[data-save]').classList.contains('need') && /저장을 눌러/.test(document.querySelector('.svst').textContent)), '고치는 중이면 저장 단추가 주황 · ‘저장을 눌러 주세요’');
     await adm.click('[data-save]'); await sleep(900);
