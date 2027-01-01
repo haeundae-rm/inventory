@@ -324,7 +324,7 @@ export function setupAdmin(ctx) {
     document.querySelectorAll('.svst').forEach(e => { e.textContent = t; e.classList.toggle('need', svEdited || svErr); e.classList.toggle('ok', !svEdited && !svErr && !pend.size && !!svAt); });
     document.querySelectorAll('[data-save]').forEach(b => b.classList.toggle('need', svEdited || svErr));
   }
-  const saveBtn = () => '<button class="btn savebtn" data-save="1">💾 저장</button><span class="svst" aria-live="polite"></span>';
+  const saveBtn = () => '<button class="btn ghost" data-undo="1" title="Ctrl+Z"' + (undoSt.length ? '' : ' disabled') + '>↶ 되돌리기</button><button class="btn savebtn" data-save="1">💾 저장</button><span class="svst" aria-live="polite"></span>';
   const w = (p, ok) => {
     pend.add(p); svErr = false; svEdited = false; svPaint();   // 칸을 벗어나면(change) 바로 저장 → 주황 표시 끔
     const done = p.then(() => { svAt = hm(); if (ok) toast(ok); }).catch(e => { svErr = true; toast('저장 실패: ' + ((e && e.code) || e)); report('관리자 저장', (e && e.code || '') + ' ' + (e && e.message || e)); });
@@ -388,6 +388,7 @@ export function setupAdmin(ctx) {
     if (d.print && r) { print(d.print === 'buy' ? buyPaper(r) : roomPaper(r, d.print === 'office' ? '사무실' : '객실')); return; }
     if (d.xls && r) { xls(d.xls, r); return; }
     if (d.save) { saveNow(); return; }
+    if (d.undo) { undo(); return; }
     if (d.iedit) { iEdit = !iEdit; ctx.redraw(); return; }
     if (d.hide) { const x = items().filter(i => i.id === d.hide)[0]; if (x) w(S.patch('inv_items/' + x.id, { use: false }), x.name + ' 뺐어요 (품목 · 창고 탭에서 다시 쓸 수 있어요)'); return; }
     if (d.ssync) {
@@ -427,8 +428,36 @@ export function setupAdmin(ctx) {
     }
   }
   function num(v) { v = String(v).replace(/[^0-9]/g, ''); return v === '' ? null : Math.min(100000, +v); }
+  // ↶ 되돌리기 (1/1 부소장): 결산 · 구매신청서에서 고친 칸을 하나씩 되돌림 (Ctrl+Z · ⌘Z 도) — 이 화면을 열어 둔 동안만, 최근 50번
+  const undoSt = [];
+  function undoPaint() { document.querySelectorAll('[data-undo]').forEach(b => { b.disabled = !undoSt.length; }); }
+  function rec(i, r) {
+    const d = i.dataset; if (i.value === i.defaultValue) return;
+    let op = null;
+    if ((d.k === 'carry' || d.k === 'inb') && r) op = { k: d.k, rid: r.id, id: d.id, prev: (r[d.k] || {})[d.id] ?? null };
+    else if (d.k === 'bq' && r) op = { k: 'bq', rid: r.id, id: d.id, prev: (buyDoc(r).qty || {})[d.id] ?? null, date: buyDoc(r).date || r.day };
+    else if (d.k === 'sq' && r && r.status !== '마감') op = { k: 'sq', rid: r.id, id: d.id, prev: num(i.defaultValue) };
+    else if (d.k === 'iname' || d.k === 'iunit') op = { k: d.k, id: d.id, prev: i.defaultValue };
+    if (op) { op.nm = ((items().filter(x => x.id === d.id)[0] || {}).name || ''); undoSt.push(op); if (undoSt.length > 50) undoSt.shift(); setTimeout(undoPaint, 0); }
+  }
+  function undo() {
+    const o = undoSt.pop(); undoPaint(); if (!o) { toast('되돌릴 게 없어요'); return; }
+    const msg = '되돌렸어요' + (o.nm ? ' · ' + o.nm : '');
+    if (o.k === 'carry' || o.k === 'inb') w(S.patch('inv_rounds/' + o.rid, { [o.k]: { [o.id]: o.prev } }), msg);
+    else if (o.k === 'bq') w(S.patch('inv_buy/' + o.rid, { qty: { [o.id]: o.prev }, date: o.date }), msg);
+    else if (o.k === 'sq') { const u = ctx.user(), by = (ctx.who() || ctx.name() || '').slice(0, 20) || '관리자'; w(S.add('inv_counts', { round: o.rid, part: '사우나', item: o.id, qty: o.prev, by, at: S.SERVER_TIME, clientAt: new Date(), uid: u && u.uid }).done, msg); }
+    else if (o.k === 'iname') { if (o.prev) w(S.patch('inv_items/' + o.id, { name: o.prev }), msg); }
+    else if (o.k === 'iunit') w(S.patch('inv_items/' + o.id, { unit: o.prev }), msg);
+  }
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+    const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;   // 칸 안에서는 글자 되돌리기 (브라우저 기본)
+    if (!document.querySelector('[data-undo]')) return;
+    e.preventDefault(); undo();
+  });
   function change(i) {
     const d = i.dataset, r = round();
+    rec(i, r);
     if (tab === 'repair' && d.k !== 'round' && ctx.rep.adminChange(i)) return;
     if (d.k === 'round') { sel = i.value; ctx.redraw(); return; }
     if (d.k === 'ny' || d.k === 'nm') { newRound = { y: +document.querySelector('[data-k=ny]').value, m: +document.querySelector('[data-k=nm]').value }; ctx.redraw(); return; }
