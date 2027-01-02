@@ -12,7 +12,7 @@ const ST_FILL = { g: '92D050', y: 'FFF200', r: 'FF7B7B', gray: 'D9D9D9' };
 const EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 
 export function setupAdmin(ctx) {
-  const { S, esc, toast, report, seoulDate, latest, sortItems, WAREHOUSES } = ctx;
+  const { S, esc, toast, report, seoulDate, latest, sortItems, WAREHOUSES } = ctx; const WH_COLOR = ctx.WH_COLOR;
   let EMBED = ctx.embed || null;   // 'settle' | 'buy' = 그 화면 하나만 (수불서 앱에 끼운 화면 · 사우나 근무자 화면)
   let tab = EMBED || 'prog', sel = null, want = null, cnt = {}, cntKey = '', cntSub = null, cntReady = false, cntBy = {};
   let buys = {}, errs = [], subs = [], seeding = false, newRound = null;
@@ -271,14 +271,18 @@ export function setupAdmin(ctx) {
   // ---------- 객실 조사표 (지금 쓰는 '저장품 재고조사' 3단 표 그대로) · 사무실 조사표 (같은 틀, 11/9 신설)
   const PAPER = { 객실: { title: '저장품 재고조사', dept: '객실팀' }, 사무실: { title: '사무실 재고조사', dept: '객실팀 사무실' } };
   function roomNames(r, p) { p = p || '객실'; const by = cntBy[p] ? Object.keys(cntBy[p]).filter(Boolean) : []; return by.join(', '); }
-  function roomPaper(r, p) {
+  // 1/2 부소장: 예전 '저장품 재고조사' 양식처럼 품목 칸을 창고 색으로 (14층 분홍 · 지하4층 주황 · 16층 초록 · 7층 연두 · 미조사 회색)
+  function roomPaper(r, p, edit) {
     p = p || '객실';
     const L = liveAll(p), per = Math.max(30, Math.ceil(L.length / 3));
     let rows = '';
-    for (let i = 0; i < per; i++) rows += '<tr>' + [i, i + per, i + per * 2].map(k => { const x = L[k], sk = x && x.wh === SKIP ? ' class="skip"' : '';
-      return '<td class="c"' + (sk ? ' style="background:#D9D9D9"' : '') + '>' + (k + 1) + '</td><td' + sk + '>' + (x ? esc(x.name) : '') + '</td><td class="n' + (sk ? ' skip' : '') + '">' + (x ? (sk ? '<small>미조사</small>' : n0(qty(r, x.id))) : '') + '</td>'; }).join('') + '</tr>';
+    for (let i = 0; i < per; i++) rows += '<tr>' + [i, i + per, i + per * 2].map(k => { const x = L[k], skip = x && x.wh === SKIP;
+      const bg = x && p === '객실' ? ' style="background:' + (WH_COLOR[skip ? 'skip' : x.wh] || WH_COLOR['']) + '"' : skip ? ' style="background:#D9D9D9"' : '';
+      const q = !x ? '' : skip ? '<small>미조사</small>' : edit && r.status !== '마감' ? '<input class="ni rq" data-k="rq" data-id="' + x.id + '" value="' + n0(qty(r, x.id)) + '" placeholder="–" aria-label="' + esc(x.name) + ' 재고량">' : n0(qty(r, x.id));
+      return '<td class="c">' + (k + 1) + '</td><td class="fn' + (skip ? ' skip' : '') + '"' + bg + '>' + (x ? esc(x.name) : '') + '</td><td class="n' + (skip ? ' skip' : '') + '">' + q + '</td>'; }).join('') + '</tr>';
+    const leg = p === '객실' ? '<div class="wleg">' + WAREHOUSES.map(w => '<span style="--c:' + WH_COLOR[w.id] + '">' + esc(w.name) + '</span>').join('') + '<span style="--c:' + WH_COLOR.skip + '">미조사</span></div>' : '';
     return '<div class="paper pr"><h1>' + r.y + '년 ' + r.m + '월 ' + PAPER[p].title + '</h1><table><thead><tr>' + '<th style="width:30px">NO</th><th>품목</th><th style="width:58px">재고량</th>'.repeat(3) + '</tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<div class="sign">이름 : ' + esc(roomNames(r, p)) + '<span>부서 : ' + PAPER[p].dept + '</span><span>조사일 : ' + fmtDate(r.day) + '</span></div></div>';
+      '<div class="sign">이름 : ' + esc(roomNames(r, p)) + '<span>부서 : ' + PAPER[p].dept + '</span><span>조사일 : ' + fmtDate(r.day) + '</span></div>' + leg + '</div>';
   }
   function office(r) {
     if (!r) return '';
@@ -289,9 +293,9 @@ export function setupAdmin(ctx) {
   }
   function room(r) {
     if (!r) return '';
-    return '<div class="note">지금 쓰시는 <b>\'저장품 재고조사\' 표 그대로</b> 숫자가 채워져요. 근무자는 창고별로 세고, 표는 품목 순서대로 나와요. 이름 칸에는 입력한 사람이 자동으로 들어가요.</div>' +
+    return '<div class="note">예전 <b>\'저장품 재고조사\' 양식 그대로</b>예요. 품목 칸 색 = 창고, 근무자가 이 양식에 바로 적은 숫자가 채워지고 <b>여기서도 재고량 칸에 바로 적을 수 있어요</b>. 이름 칸에는 입력한 사람이 자동으로 들어가요.</div>' +
       '<div class="tools"><button class="btn blue" data-print="room">인쇄 · PDF 저장</button><button class="btn ghost" data-xls="room">엑셀 내려받기</button></div>' +
-      '<div class="pwrap"><div class="pscale">' + roomPaper(r) + '</div></div>';
+      '<div class="pwrap"><div class="pscale">' + roomPaper(r, '객실', true) + '</div></div>';
   }
 
   // ---------- 품목 · 창고
@@ -484,6 +488,11 @@ export function setupAdmin(ctx) {
       w(S.add('inv_counts', { round: r.id, part: '사우나', item: d.id, qty: num(i.value), by, at: S.SERVER_TIME, clientAt: new Date(), uid: u && u.uid }).done); return;
     }
     if (d.k === 'inb' && r) { w(S.patch('inv_rounds/' + r.id, { inb: { [d.id]: num(i.value) } })); return; }
+    if (d.k === 'rq' && r) {   // 1/2: 객실 조사표(양식)에 바로 적기 — 근무자 입력과 같은 inv_counts 한 줄
+      if (r.status === '마감') return;
+      const u = ctx.user(), by = (ctx.who() || ctx.name() || '').slice(0, 20) || '관리자';
+      w(S.add('inv_counts', { round: r.id, part: '객실', item: d.id, qty: num(i.value), by, at: S.SERVER_TIME, clientAt: new Date(), uid: u && u.uid }).done); return;
+    }
     if (d.k === 'sout' && r) {   // 1/2 부소장: 당월출고도 바로 고치기 → 당월재고 = 이월 + 입고 − 출고 (재고 한 줄로 남김)
       if (r.status === '마감') return;
       const o = num(i.value), c = carryOf(r, d.id).v, b = inbOf(r, d.id).v, q = o === null ? null : c + b - o;
