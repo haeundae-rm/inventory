@@ -5,7 +5,7 @@ import { WAREHOUSES, WH_COLOR, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2027.01.02-6';
+const APP_VER = '2027.01.02-7';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -150,7 +150,7 @@ function render() {
   const m = $('#main');
   if (!user || !itemsReady || !roundsReady) { m.innerHTML = '<div class="notice"><strong>불러오는 중이에요…</strong></div>'; return; }
   if (screen === 'repair') return REP.worker(m, name);   // 가구 보수는 재고조사 회차와 상관없이 언제나
-  document.body.classList.toggle('svpage', screen === 'sv');
+  document.body.classList.toggle('svpage', screen === 'sv'); document.body.classList.toggle('wform', screen === 'form');
   if (screen === 'sv') return ADM.render(m, sv);           // 사우나 근무자: 결산 · 구매신청서 보고 고침 (관리자 화면과 같은 표)
   if (!r) { screen = 'home'; return homeV(m, null); }
   if (screen === 'home' || !part) return homeV(m, r);
@@ -192,26 +192,32 @@ function formRow(x, n) {
   const v = valOf(x.id), h = v !== '';
   const q = TOUCH ? '<button class="qty fq' + (h ? '' : ' empty') + '" data-pad="' + x.id + '" aria-label="' + esc(x.name) + ' 재고량">' + (h ? v : '–') + '</button>'
     : '<input class="qty fq" inputmode="numeric" pattern="[0-9]*" data-id="' + x.id + '" value="' + v + '" placeholder="–" aria-label="' + esc(x.name) + ' 재고량">';
-  return '<tr class="fi' + (h ? ' has' : '') + '" id="it-' + x.id + '" data-n="' + n + '"><td class="no">' + n + '</td><td class="fn" style="background:' + (WH_COLOR[x.wh] || WH_COLOR['']) + '">' + esc(x.name) +
-    (x.unit ? ' <small>' + esc(x.unit) + '</small>' : '') + '</td><td class="fqc">' + q + '</td></tr>';
+  return '<tr class="fi' + (h ? ' has' : '') + '" id="it-' + x.id + '" data-n="' + n + '"><td class="no">' + n + '</td><td class="fn" style="background:' + (WH_COLOR[x.wh] || WH_COLOR['']) + '"><span class="ft">' + esc(x.name) +
+    (x.unit ? ' <small>' + esc(x.unit) + '</small>' : '') + '</span></td><td class="fqc">' + q + '</td></tr>';
 }
 function legHtml() { const L = live('객실'); return whList().map(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return ''; const [a, b] = prog(l); return '<span class="wl" style="--c:' + (WH_COLOR[w.id] || WH_COLOR['']) + '"><i></i>' + esc(w.name) + ' <b>' + a + '/' + b + '</b></span>'; }).join(''); }
 function drawLeg() { const el = document.querySelector('.wlegs'); if (el) el.innerHTML = legHtml(); document.querySelectorAll('.form3 tr.fg').forEach(tr => { const nm = tr.querySelector('b').textContent; const w = whList().find(x => x.name === nm); if (!w) return; const [a, b] = prog(live('객실').filter(x => inWh(x, w.id))); tr.querySelector('span').textContent = a + ' / ' + b + (a === b ? ' ✓' : ''); }); }
 function formV(m, r) {
   // 1/2 부소장 「시인성 최우선」: 창고별로 묶고 창고마다 색 띠 제목 (NO 는 양식 순서 그대로)
-  const L = live('객실'); const ent = []; let n = 0;
-  whList().forEach(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return; ent.push({ w, l }); l.forEach(x => ent.push({ x, n: ++n })); });
-  const per = Math.ceil(ent.length / 3) || 1;
-  const cols = [0, 1, 2].map(c => ent.slice(c * per, (c + 1) * per)).filter(c => c.length);
+  // 1/2 부소장 「항목별로 나누면 더 좋을 것 같아 · 글자 두 줄 안 되게」: 첫째 칸 14층 · 둘째 칸 지하4층 · 셋째 칸 나머지(16층 · 7층). 이름은 한 줄 (fitNames)
+  const L = live('객실'); let n = 0;
+  const grps = whList().map(w => ({ w, l: L.filter(x => inWh(x, w.id)) })).filter(g => g.l.length).map(g => Object.assign(g, { rows: g.l.map(x => formRow(x, ++n)).join('') }));
+  const cols = [grps.slice(0, 1), grps.slice(1, 2), grps.slice(2)].filter(c => c.length);
   const grp = e => { const [a, b] = prog(e.l); return '<tr class="fg"><td colspan="3" style="background:' + (WH_COLOR[e.w.id] || WH_COLOR['']) + '"><b>' + esc(e.w.name) + '</b><span>' + a + ' / ' + b + (a === b ? ' ✓' : '') + '</span></td></tr>'; };
   m.innerHTML = '<div class="stick"><div class="card head" id="head"></div><div class="wlegs">' + legHtml() + '</div></div>' +
     (!cntReady ? '<div class="notice">기록을 불러오는 중이에요…</div>' :
     '<div class="form3"><h2 class="ftitle">' + (r ? r.y + '년 ' + r.m + '월 ' : '') + '저장품 재고조사</h2><div class="fcols">' +
-    cols.map(c => '<table class="ftab"><thead><tr><th>NO</th><th>품목</th><th>재고량</th></tr></thead><tbody>' + c.map(e => e.w ? grp(e) : formRow(e.x, e.n)).join('') + '</tbody></table>').join('') + '</div>' +
+    cols.map(c => '<table class="ftab"><colgroup><col class="c1"><col><col class="c3"></colgroup><thead><tr><th>NO</th><th>품목</th><th>재고량</th></tr></thead><tbody>' + c.map(g => grp(g) + g.rows).join('') + '</tbody></table>').join('') + '</div>' +
     '<p class="hint">· 창고별로 묶여 있어요. 품목 칸 색 = 창고. 재고량 칸을 누르면 ' + (TOUCH ? '숫자판이 떠요 · \'확인 · 다음\'으로 다음 품목' : '바로 적을 수 있어요 · Enter 로 다음 품목') + '.<br>· 칸을 비우면 \'안 셈\'으로 돌아가요.</p></div>') +
     '<button class="btn ghost" data-go="wh">창고별로 세기 (예전 화면)</button><button class="btn" data-finish="1">객실 조사 다 했어요</button>';
-  drawHead();
+  drawHead(); fitNames(m);
 }
+// 품목 이름이 늘 한 줄: 칸보다 길면 그 이름만 글자를 줄임
+function fitNames(root) {
+  root.querySelectorAll('.ft').forEach(s => { s.style.fontSize = s.style.whiteSpace = ''; const w = s.parentElement.clientWidth - 10, k = w / s.scrollWidth; if (w > 0 && k < 1) { const z = Math.floor(15 * k * 10) / 10; s.style.fontSize = Math.max(10, z) + 'px'; if (z < 10) s.style.whiteSpace = 'normal'; } });
+}
+let fitT = null; window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => fitNames(document), 120); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitNames(document));
 function curList() { return part === '객실' ? (screen === 'form' ? live('객실') : live('객실').filter(x => inWh(x, wh))) : live(part); }
 function countV(m) {
   const L = curList(); const shown = L.filter(x => filter === 'all' || !has(x.id));
@@ -252,7 +258,7 @@ function drawItem(id) {
   const el = document.getElementById('it-' + id); if (!el) return;
   const x = items.filter(i => i.id === id)[0]; if (!x) return;
   const a = document.activeElement, focused = !!(a && a.matches && a.matches('input.qty') && a.dataset.id === id);   // 타자 중인 칸만 그대로 둠
-  if (el.classList.contains('fi')) { if (focused) { el.classList.toggle('has', valOf(id) !== ''); drawHead(); return; } el.outerHTML = formRow(x, +el.dataset.n); drawHead(); drawLeg(); return; }
+  if (el.classList.contains('fi')) { if (focused) { el.classList.toggle('has', valOf(id) !== ''); drawHead(); return; } el.outerHTML = formRow(x, +el.dataset.n); { const e2 = document.getElementById('it-' + id); if (e2) fitNames(e2); } drawHead(); drawLeg(); return; }
   if (focused) { el.classList.toggle('has', valOf(id) !== ''); el.querySelector('.state').innerHTML = itemState(id); return; }
   el.outerHTML = itemV(x);
 }
