@@ -88,7 +88,7 @@ export function setupAdmin(ctx) {
       e += '<div class="pane">' + (EMBED === 'settle' ? settle(r) : buy(r)) + '</div>';
       main.innerHTML = e; svPaint(); return;
     }
-    let h = '<header class="ahd"><div class="ahd-row"><h1>재고조사 · 관리자</h1>' +
+    let h = '<header class="ahd"><div class="ahd-row">' + (ctx.fromHub && ctx.fromHub() ? '<button class="lnk" data-go="hub">‹ 뒤로</button>' : '') + '<h1>재고조사 · 관리자</h1>' +
       (rs.length ? '<select class="rsel" data-k="round" aria-label="회차">' + rs.map(x => '<option value="' + x.id + '"' + (r && x.id === r.id ? ' selected' : '') + '>' + esc(x.title) + ' · ' + x.status + '</option>').join('') + '</select>' : '') +
       '<span class="who">' + esc(ctx.who()) + '</span><button class="lnk" data-to-worker="1">근무자 화면</button><button class="lnk" data-admin-in="1">로그아웃</button></div>' +
       '<nav class="tabs">' + TABS.map(([k, n]) => '<button data-tab="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + n + '</button>').join('') + '</nav></header>';
