@@ -2,13 +2,14 @@
 // → 나중에 '객실 통합 관리' 관리자 메뉴의 '재고' 탭으로 옮길 때 setupAdmin(ctx) 만 불러 쓰면 됨
 // 탭: 진행 현황 · 객실 조사표 · 사무실 조사표 · 가구 보수 · 품목 · 창고 · 회차 (사우나 재고는 근무자 '사우나 재고조사'(12/11 다시 살림) · 결산 · 구매신청서는 수불서 앱)
 import { seedItems } from './items.js';
+import { BUY_FORM, BUY_ORIG } from './buyform.js';
 
 // 사우나 결산 · 사우나 구매신청서는 2026-12-10 '객실/사우나 수불서' 앱(허브 hub/subul › 사우나)으로 옮김 — 거기서 이 화면을 ?embed=settle|buy 로 끼워 씀
 const TABS = [['prog', '진행 현황'], ['room', '객실 조사표'], ['office', '사무실 조사표'], ['repair', '가구 보수'], ['items', '품목 · 창고'], ['rounds', '회차']];
 const HUB_SUBUL = '../hub/subul/';   // 수불서 앱 주소 (같은 github.io)
 const hubLink = (k, t) => '<a class="btn" href="' + HUB_SUBUL + '#inv-' + k + '" target="_top">' + t + '</a>';
 const ST = { g: '긴급', y: '입고 완료', r: '미입고' };
-const ST_FILL = { g: '92D050', y: 'FFF200', r: 'FF7B7B', gray: 'D9D9D9' };
+const ST_FILL = { g: '92D050', y: 'FFFF00', r: 'FF9966', gray: 'A6A6A6' };   // 1/2 구매신청서 PDF 범례 색
 const EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 
 export function setupAdmin(ctx) {
@@ -242,28 +243,42 @@ export function setupAdmin(ctx) {
   const SV_COLS = '<colgroup><col style="width:52px"><col style="width:220px"><col style="width:64px"></colgroup>';
   // ---------- 사우나 구매신청서
   function buyDoc(r) { return (r && buys[r.id]) || {}; }
-  // 줄 색: 표시(긴급·입고 완료·미입고)한 줄만. 나머지는 흰 바탕 (11/7 사용자 요청 — 발주 0 회색 없앰)
-  function rowCls(b, id) { return (b.st && b.st[id]) || ''; }
+  // 1/2 부소장: 준 PDF 양식(32줄 + 빈 줄 2)으로 바꿈 — 품목은 buyform.js 고정, 결산 품목(48줄)과는 ID 로만 이어짐
+  // 현재 재고 = 이번 조사 숫자가 있으면 그것, 없으면 여기서 직접 적은 수
+  function buyRows(r) {
+    const b = buyDoc(r), Q = b.qty || {}, has = v => v !== undefined && v !== null && v !== '';
+    return BUY_FORM.map(f => {
+      const c = qty(r, f.id), auto = has(c), q = Q[f.id], st = (b.st && b.st[f.id]) || '';
+      const name = f.free ? Q['n' + f.no] || '' : f.name, unit = f.free ? Q['u' + f.no] || '' : f.unit, memo = has(Q['m' + f.no]) ? Q['m' + f.no] : f.memo;
+      return { f, no: f.no, id: f.id, name, unit, memo, auto, stock: auto ? c : n0(Q['c' + f.no]), q: n0(q), st, cls: st || (name && !q ? 'gray' : '') };   // 발주수량 0 = 회색 (PDF 범례)
+    });
+  }
+  const buyDate = d => { const [y, m, dd] = String(d || '').split('-'); return y ? '(신청일자 ' + y + '년  ' + (+m) + '월  ' + (+dd) + ' 일)' : ''; };
+  const LEG = [['gray', '발주수량 0'], ['y', '입고 완료'], ['r', '미입고'], ['g', '긴급 요청 건']];
   function buyPaper(r) {
-    const b = buyDoc(r), L = live('사우나');
-    let rows = L.map((x, i) => { const q = qty(r, x.id);
-      return '<tr class="' + rowCls(b, x.id) + '"><td class="c">' + (i + 1) + '</td><td>' + esc(x.name) + '</td><td class="n">' + n0(q) + '</td><td class="c">' + esc(x.unit) + '</td><td class="n">' + n0(b.qty && b.qty[x.id]) + '</td><td class="sm">' + esc(x.memo) + '</td></tr>'; }).join('');
-    for (let i = L.length + 1; i <= Math.max(35, L.length + 1); i++) rows += '<tr><td class="c">' + i + '</td><td></td><td></td><td></td><td></td><td></td></tr>';
-    return '<div class="paper pf"><h1>사 우 나 구 매 신 청 서</h1><div class="date">신청 일자 ' + fmtDate(b.date || r.day) + '</div>' +
-      '<table><thead><tr><th style="width:36px">번호</th><th>품 명</th><th style="width:64px">현재 재고</th><th style="width:44px">단위</th><th style="width:64px">구매수량</th><th>비 고</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<div class="leg"><span style="--c:#FFF200">입고 완료</span><span style="--c:#FF7B7B">미입고</span><span style="--c:#92D050">긴급 요청 건</span></div></div>';
+    const b = buyDoc(r), L = buyRows(r);
+    const rows = L.map((x, i) => '<tr class="' + x.cls + (x.cls === 'gray' ? (x.no === 5 ? ' l5' : x.no >= 30 && x.no <= 32 ? ' mw' : '') : '') + '">' + (i ? '' : '<td class="gb" rowspan="' + L.length + '"></td>') + '<td class="c no">' + x.no + '</td><td class="c">' + esc(x.name) + '</td><td class="c">' + esc(x.stock) + '</td><td class="c">' + esc(x.unit) + '</td><td class="c">' + esc(x.q) + '</td><td class="c sm">' + esc(x.memo) + '</td></tr>').join('');
+    return '<div class="paper pf"><div class="pfg"><div class="pfm"><h1>사 우 나 구 매 신 청 서</h1><div class="date">' + buyDate(b.date || r.day) + '</div>' +
+      '<table><colgroup><col style="width:8.5%"><col style="width:5.5%"><col style="width:35.5%"><col style="width:12%"><col style="width:6.5%"><col style="width:8.5%"><col></colgroup><thead><tr><th>구 분</th><th></th><th>품 명</th><th>현재 재고</th><th>단위</th><th>구매수량</th><th>비고</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="leg">' + LEG.map(([k, t]) => '<div class="' + k + '"><i></i><span>' + t + '</span></div>').join('') + '</div></div></div>';
   }
   function buy(r) {
     if (!r) return '';
-    const b = buyDoc(r), L = live('사우나'), n = L.filter(x => b.qty && b.qty[x.id]).length;
+    const b = buyDoc(r), L = buyRows(r), n = L.filter(x => x.q).length;
     const sb = (id, k) => '<button data-bs="' + k + '" data-id="' + id + '" class="' + k + (b.st && b.st[id] === k ? ' on' : '') + '">' + ST[k] + '</button>';
-    return '<div class="note"><b>현재 재고는 이번 조사 숫자가 자동으로 들어가요.</b> 구매수량만 적으면 오른쪽 신청서가 바로 바뀌어요. 줄 색은 긴급(초록) · 입고 완료(노랑) · 미입고(빨강)만, 나머지는 흰 바탕이에요. ' +
+    const tx = (key, v, ph, c) => '<input class="ti ' + (c || '') + '" data-k="bx" data-id="' + key + '" value="' + esc(v) + '" placeholder="' + ph + '" aria-label="' + ph + '">';
+    return '<div class="note"><b>현재 재고는 이번 조사 숫자가 있으면 자동으로 들어가고, 없으면 직접 적어요.</b> 구매수량을 적으면 신청서가 바로 바뀌어요. 발주수량이 없는 줄은 회색, 긴급은 초록 · 입고 완료는 노랑 · 미입고는 주황이에요. ' +
       '물건이 들어오면 \'입고 완료\'를 눌러 주세요 → 다음 달 결산의 \'당월입고\'로 자동으로 들어가요.</div>' +
       '<div class="tools"><label class="s">신청 일자 <input type="date" data-k="bdate" value="' + esc(b.date || r.day) + '"></label>' +
-      saveBtn() + '<button class="btn blue" data-print="buy">인쇄 · PDF 저장</button><button class="btn ghost" data-xls="buy">엑셀 내려받기</button>' + itemTools() + '<span class="s">' + n + '개 품목 신청</span></div>' + syncBand() + itemAddRow() +
-      '<div class="split"><div class="scroll"><table class="t sv"' + nmW() + '>' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>현재 재고 (조사)</th><th>구매수량</th><th>표시</th></tr></thead><tbody>' +
-      L.map((x, i) => '<tr><td class="n no">' + (i + 1) + '</td>' + nmCells(x, i + 1) + '<td class="n auto" data-l="현재 재고 (조사)">' + (qty(r, x.id) === undefined ? '<span class="s">안 셈</span>' : qty(r, x.id)) + '</td>' +
-        '<td data-l="구매수량"><input class="ni" data-k="bq" data-id="' + x.id + '" value="' + n0(b.qty && b.qty[x.id]) + '" placeholder="0"></td>' +
+      saveBtn() + '<button class="btn blue" data-print="buy">인쇄 · PDF 저장</button><button class="btn ghost" data-xls="buy">엑셀 내려받기</button>' +
+      (canEdit() && r.status !== '마감' ? '<button class="btn ghost" data-borig="1">10월 1일 신청서 내용 넣기</button>' : '') + '<span class="s">' + n + '개 품목 신청</span></div>' +
+      '<div class="split bfs"><div class="scroll"><table class="t sv bf"><colgroup><col style="width:40px"><col><col style="width:52px"><col style="width:74px"><col style="width:74px"><col style="width:112px"><col style="width:168px"></colgroup>' + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>현재 재고</th><th>구매수량</th><th>비고</th><th>표시</th></tr></thead><tbody>' +
+      L.map(x => '<tr><td class="n no">' + x.no + '</td>' +
+        (x.f.free ? '<td class="nm" data-no="' + x.no + '">' + tx('n' + x.no, x.name, '품명 직접 적기') + '</td><td class="c un" data-l="단위">' + tx('u' + x.no, x.unit, '단위', 'tu') + '</td>'
+          : '<td class="nm" data-no="' + x.no + '" data-u="' + esc(x.unit) + '">' + esc(x.name) + '</td><td class="c un" data-l="단위">' + esc(x.unit) + '</td>') +
+        (x.auto ? '<td class="n auto" data-l="현재 재고 (조사)">' + x.stock + '</td>' : '<td class="n" data-l="현재 재고"><input class="ni" data-k="bc" data-id="c' + x.no + '" value="' + x.stock + '" placeholder="안 셈"></td>') +
+        '<td data-l="구매수량"><input class="ni bqty" data-k="bq" data-id="' + x.id + '" value="' + x.q + '" placeholder="0"></td>' +
+        '<td class="memo" data-l="비고">' + tx('m' + x.no, x.memo, '비고') + '</td>' +
         '<td class="st"><div class="stb">' + sb(x.id, 'g') + sb(x.id, 'y') + sb(x.id, 'r') + '</div></td></tr>').join('') + '</tbody></table></div>' +
       '<div class="pwrap"><div class="pscale">' + buyPaper(r) + '</div></div></div>';
   }
@@ -404,6 +419,11 @@ export function setupAdmin(ctx) {
     }
     if (d.reopen && r) { w(S.patch('inv_rounds/' + r.id, { status: '진행' }), '다시 진행으로 바꿨어요'); return; }
     if (d.bs && r) { const b = buyDoc(r), cur = b.st && b.st[d.id]; w(S.patch('inv_buy/' + r.id, { st: { [d.id]: cur === d.bs ? null : d.bs }, date: b.date || r.day })); return; }
+    if (d.borig && r) {   // 1/2: PDF(10월 1일 신청서)에 적힌 내용을 이 회차에 그대로 — 지금 적힌 구매수량 · 표시는 모두 지우고 바꿈
+      if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = r.m + '월에 적힌 내용을 지우고 바꿀까요? (한 번 더 누르기)'; t.classList.add('red'); return; }
+      const b = buyDoc(r), clr = o => { const x = {}; Object.keys(o || {}).forEach(k => { x[k] = null; }); return x; };
+      w(S.patch('inv_buy/' + r.id, { date: BUY_ORIG.date, qty: Object.assign(clr(b.qty), BUY_ORIG.qty), st: Object.assign(clr(b.st), BUY_ORIG.st) }), '10월 1일 신청서 내용을 넣었어요'); return;
+    }
     if (d.print && r) { print(d.print === 'buy' ? buyPaper(r) : roomPaper(r, d.print === 'office' ? '사무실' : '객실')); return; }
     if (d.xls && r) { xls(d.xls, r); return; }
     if (d.save) { saveNow(); return; }
@@ -454,7 +474,7 @@ export function setupAdmin(ctx) {
     const d = i.dataset; if (i.value === i.defaultValue) return;
     let op = null;
     if ((d.k === 'carry' || d.k === 'inb') && r) op = { k: d.k, rid: r.id, id: d.id, prev: (r[d.k] || {})[d.id] ?? null };
-    else if (d.k === 'bq' && r) op = { k: 'bq', rid: r.id, id: d.id, prev: (buyDoc(r).qty || {})[d.id] ?? null, date: buyDoc(r).date || r.day };
+    else if ((d.k === 'bq' || d.k === 'bc' || d.k === 'bx') && r) op = { k: 'bq', rid: r.id, id: d.id, prev: (buyDoc(r).qty || {})[d.id] ?? null, date: buyDoc(r).date || r.day };
     else if (d.k === 'sq' && r && r.status !== '마감') op = { k: 'sq', rid: r.id, id: d.id, prev: num(i.defaultValue) };
     else if (d.k === 'sout' && r && r.status !== '마감') op = { k: 'sq', rid: r.id, id: d.id, prev: qty(r, d.id) ?? null };
     else if (d.k === 'iname' || d.k === 'iunit') op = { k: d.k, id: d.id, prev: i.defaultValue };
@@ -500,7 +520,8 @@ export function setupAdmin(ctx) {
       const u = ctx.user(), by = (ctx.who() || ctx.name() || '').slice(0, 20) || '관리자';
       w(S.add('inv_counts', { round: r.id, part: '사우나', item: d.id, qty: q, by, at: S.SERVER_TIME, clientAt: new Date(), uid: u && u.uid }).done); return;
     }
-    if (d.k === 'bq' && r) { w(S.patch('inv_buy/' + r.id, { qty: { [d.id]: num(i.value) }, date: buyDoc(r).date || r.day })); return; }
+    if ((d.k === 'bq' || d.k === 'bc') && r) { w(S.patch('inv_buy/' + r.id, { qty: { [d.id]: num(i.value) }, date: buyDoc(r).date || r.day })); return; }
+    if (d.k === 'bx' && r) { w(S.patch('inv_buy/' + r.id, { qty: { [d.id]: i.value.trim().slice(0, 60) }, date: buyDoc(r).date || r.day })); return; }   // 비고 · 빈 줄 품명/단위
     if (d.k === 'bdate' && r) { if (i.value) w(S.patch('inv_buy/' + r.id, { date: i.value })); return; }
     if (d.k === 'iname') { const v = i.value.trim(); if (v) w(S.patch('inv_items/' + d.id, { name: v.slice(0, 40) })); return; }
     if (d.k === 'iunit') { w(S.patch('inv_items/' + d.id, { unit: i.value.trim().slice(0, 8) })); return; }
@@ -545,20 +566,17 @@ export function setupAdmin(ctx) {
         cellAll(ws, 2, last, 1, 10, (c, rr, cc) => { c.border = box; c.alignment = { horizontal: cc === 2 && rr > 3 ? 'left' : 'center', vertical: 'middle' }; if (rr <= 3) { c.fill = fill('EDEDED'); c.font = { bold: true }; } });
         fname = yy + '년 ' + m + '월 소모품 세부결산.xlsx';
       } else if (kind === 'buy') {
-        const ws = wb.addWorksheet('구매원본'), b = buyDoc(r), L = live('사우나');
-        ws.columns = [3, 6, 26, 10, 7, 10, 52, 3, 3, 14].map(w => ({ width: w }));
-        ws.mergeCells('B2:G2'); ws.getCell('B2').value = '사 우 나 구 매 신 청 서'; ws.getCell('B2').font = { bold: true, size: 20 }; ws.getCell('B2').alignment = { horizontal: 'center', vertical: 'middle' }; ws.getRow(2).height = 40;
-        cellAll(ws, 2, 2, 2, 7, c => { c.border = { top: { style: 'medium' }, bottom: { style: 'medium' }, left: { style: 'medium' }, right: { style: 'medium' } }; });
-        ws.mergeCells('B3:G3'); ws.getCell('B3').value = '신청 일자 ' + fmtDate(b.date || r.day); ws.getCell('B3').alignment = { horizontal: 'right' };
-        ws.getRow(4).values = [null, '번호', '품 명', '현재 재고', '단위', '구매수량', '비 고'];
-        const n = Math.max(35, L.length + 1);
-        for (let i = 0; i < n; i++) { const x = L[i], rr = 5 + i;
-          ws.getRow(rr).values = x ? [null, i + 1, x.name, qty(r, x.id) === undefined ? null : qty(r, x.id), x.unit, (b.qty && b.qty[x.id]) || null, x.memo] : [null, i + 1];
-          const cls = x ? rowCls(b, x.id) : '';
-          cellAll(ws, rr, rr, 2, 7, c => { if (cls) c.fill = fill(ST_FILL[cls]); }); }
-        cellAll(ws, 4, 4 + n, 2, 7, (c, rr, cc) => { c.border = box; c.alignment = { horizontal: cc === 3 || cc === 7 ? 'left' : 'center', vertical: 'middle', wrapText: cc === 7 }; if (rr === 4) { c.fill = fill('EDEDED'); c.font = { bold: true }; } });
-        [['y', '입고 완료'], ['r', '미입고'], ['g', '긴급 요청 건']].forEach(([k, t], i) => { const c = ws.getCell('J' + (5 + i * 2)); c.value = t; c.fill = fill(ST_FILL[k]); c.border = box; c.alignment = { horizontal: 'center' }; });
-        ws.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1, printArea: 'B2:G' + (4 + n) };
+        const ws = wb.addWorksheet('구매원본'), b = buyDoc(r), L = buyRows(r), n = L.length, last = 4 + n;
+        ws.columns = [2, 8, 5, 30, 11, 7, 9, 22, 3, 8, 14].map(w => ({ width: w }));
+        ws.mergeCells('B2:H2'); ws.getCell('B2').value = '사 우 나 구 매 신 청 서'; ws.getCell('B2').font = { size: 24 }; ws.getCell('B2').alignment = { horizontal: 'center', vertical: 'middle' }; ws.getRow(2).height = 44;
+        ws.mergeCells('B3:H3'); ws.getCell('B3').value = buyDate(b.date || r.day); ws.getCell('B3').font = { size: 9 }; ws.getCell('B3').alignment = { horizontal: 'right' };
+        ws.getRow(4).values = [null, '구 분', null, '품 명', '현재 재고', '단위', '구매수량', '비고']; ws.getRow(4).height = 24;
+        L.forEach((x, i) => { const rr = 5 + i, v = k => (k === '' ? null : k); ws.getRow(rr).values = [null, null, x.no, v(x.name), v(x.stock), v(x.unit), v(x.q), v(x.memo)]; ws.getRow(rr).height = 21;
+          if (x.cls) cellAll(ws, rr, rr, 4, x.cls === 'gray' && x.no >= 30 && x.no <= 32 ? 7 : 8, c => { c.fill = fill(x.cls === 'gray' && x.no === 5 ? 'BFBFBF' : ST_FILL[x.cls]); }); });
+        ws.mergeCells('B5:B' + last);
+        cellAll(ws, 2, last, 2, 8, (c, rr, cc) => { c.border = box; if (rr > 3) { c.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: cc === 8 }; c.font = { size: rr === 4 || cc === 8 || cc === 3 ? 9 : 11 }; } });
+        LEG.forEach(([k, t], i) => { const rr = 5 + i * 2; ws.getCell('J' + rr).fill = fill(ST_FILL[k]); ws.getCell('K' + rr).value = t; ws.getCell('K' + rr).alignment = { horizontal: 'center', vertical: 'middle' }; });
+        ws.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1, printArea: 'B2:K' + last };
         fname = '사우나 구매신청서 ' + (b.date || r.day) + '.xlsx';
       } else {
         const p = kind === 'office' ? '사무실' : '객실', T = PAPER[p];

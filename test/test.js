@@ -228,7 +228,7 @@ const text = p => p.evaluate(() => document.body.innerText);
   await adm.evaluate(() => document.activeElement.blur()); await sleep(800);
   await adm.click('[data-bs=g][data-id=s19]');
   ok(await waitFor(adm, () => document.querySelectorAll('.pf tr.g').length === 1, null, 5000), '긴급 표시 → 신청서 초록 줄');
-  ok(await waitFor(adm, () => document.querySelectorAll('.pf tbody tr.gray').length === 0 && document.querySelectorAll('.pf tbody tr:not(.g)').length === 34), '표시 안 한 줄은 모두 흰 바탕 (회색 없음)');
+  ok(await waitFor(adm, () => document.querySelectorAll('.pf tbody tr.gray').length === 25 && document.querySelectorAll('.pf tbody tr').length === 34), '발주수량 0 = 회색 25줄 (1/2 PDF 양식)');
   ok(/6개 품목 신청/.test(await text(adm)), '6개 품목 신청');
   await shot(adm, 'a4_buy');
   dl = adm.waitForEvent('download'); await adm.click('[data-xls=buy]'); dl = await dl;
@@ -266,7 +266,7 @@ const text = p => p.evaluate(() => document.body.innerText);
   await sw.goto('https://inv.test/?go=buy&from=cs');
   ok(await waitFor(sw, () => document.querySelectorAll('input[data-k=bq]').length === 34, null, 8000), '근무자: 사우나 구매신청서 34줄');
   { const c = sw.locator('input[data-k=bq]').nth(2); await c.fill('7'); await c.press('Tab'); await sleep(600); }
-  await sw.click('[data-bs=y][data-id=s03]'); await sleep(600);
+  await sw.click('[data-bs=y][data-id=s05]'); await sleep(600);
   ok(await waitFor(sw, () => document.querySelectorAll('.pf tr.y').length === 1 && /7개 품목 신청/.test(document.body.innerText), null, 5000), '근무자: 구매수량 · 입고 완료 표시 저장');
   const sb = await sw.evaluate(() => [...document.querySelectorAll('table.t.sv thead th')].slice(0, 3).map(t => t.textContent).join('|'));
   ok(sb === '번호|품목|단위', '구매신청서 · 결산 앞 칸이 같음 (번호 · 품목 · 단위)');
@@ -545,7 +545,7 @@ const text = p => p.evaluate(() => document.body.innerText);
   { const c = sn.locator('input[data-k=sq]').first(); await c.fill('5'); await sn.click('[data-save]'); await sleep(900);
     ok(/저장됨/.test(await sn.evaluate(() => document.querySelector('.svst').textContent)), '근무자: 저장 누르면 저장됨 (쓰던 칸 마저 저장)');
     ok([...db.docs.values()].some(d => d.part === '사우나' && d.qty === 5 && d.by === '이나'), '근무자 입력 5 서버에 저장'); }
-  await sn.goto('https://inv.test/?go=buy&from=cs'); await waitFor(sn, () => document.querySelectorAll('input[data-k=bq]').length === 48, null, 8000); await sleep(400);
+  await sn.goto('https://inv.test/?go=buy&from=cs'); await waitFor(sn, () => document.querySelectorAll('input[data-k=bq]').length === 34, null, 8000); await sleep(400);
   await shot(sn, 'p3_buy');
   await sn.click('[data-go=home]').catch(() => {});
   await adm.click('[data-ssync]'); ok(await waitFor(adm, () => /이미 수불서 소모품 48개 품목과 같아요/.test(document.body.innerText), null, 8000), '다시 누르면 ‘이미 같아요’');
@@ -580,18 +580,28 @@ const text = p => p.evaluate(() => document.body.innerText);
   ok([...sa.keys()].some(k => k.startsWith('inv_items/') && sa.get(k).name === '시험 품목'), '결산에서 품목 추가');
   { const id = [...sa.keys()].find(k => k.startsWith('inv_items/') && sa.get(k).name === '시험 품목').split('/')[1]; await adm.click('[data-hide="' + id + '"]'); await sleep(500); ok(sa.get('inv_items/' + id).use === false, '빼기 = 숨김 (지우지 않음)'); }
   await adm.evaluate(() => window.__invAdm._test.tab('buy')); await sleep(300);
-  ok(await adm.locator('input[data-k=iname]').count() === 48 && await adm.locator('input[data-k=bq]').count() === 48, '구매신청서도 같은 48줄 · 고치기 칸');
-  for (const [w, nm] of [[1150, 'e2_buy_edit_1150'], [800, 'e2_buy_edit_800'], [390, 'e2_buy_edit_390']]) {
-    await adm.setViewportSize({ width: w, height: 800 }); await sleep(200);
-    const iw = await adm.evaluate(() => Math.min(...[...document.querySelectorAll('input[data-k=iname]')].map(i => i.getBoundingClientRect().width)));
-    ok(iw >= (w < 700 ? 180 : 200), w + 'px: 구매신청서 품목 칸 넓이 ' + Math.round(iw) + 'px');
-    await shot(adm, nm);
-  }
+  // 1/2: PDF(10월 1일 신청서) 내용 그대로 넣기 — 지금 회차에 적힌 것은 지우고 바꿈
+  ok(await adm.locator('input[data-k=iname]').count() === 0 && await adm.locator('input[data-k=bq]').count() === 34, '구매신청서는 PDF 양식 34줄 고정 (결산 품목 고치기와 따로)');
+  const rid = await adm.evaluate(() => window.__invAdm._test.round().id);
+  await sa.set('inv_buy/' + rid, { date: '2026-12-05', qty: { s08: 9, m1: '지울 비고' }, st: { s08: 'r' } }); await sleep(500);
+  await adm.click('[data-borig]'); ok(/지우고 바꿀까요/.test(await adm.textContent('[data-borig]')), '한 번 더 물어봄');
+  await adm.click('[data-borig]'); await sleep(900);
+  { const d = sa.get('inv_buy/' + rid); ok(d.date === '2026-10-01' && d.qty.s14 === 800 && d.qty.c11 === 320 && !d.qty.s08 && !d.qty.m1 && d.st.s16 === 'g' && !d.st.s08, 'PDF 내용으로 바뀜 · 예전 것 지워짐'); }
+  await adm.evaluate(() => window.__invAdm.redraw && window.__invAdm.redraw()); await sleep(300);
+  ok(await waitFor(adm, () => document.querySelectorAll('.pf tr.g').length === 1 && document.querySelectorAll('.pf tr.gray').length === 14, null, 4000), '초록 1줄 · 회색 14줄 (PDF 와 같음) ' + await adm.evaluate(() => document.querySelectorAll('.pf tr.gray').length));
+  await adm.setViewportSize({ width: 1280, height: 1400 }); await shot(adm, 'z_screen', true);
+  await adm.evaluate(() => { const p = document.getElementById('print'); p.innerHTML = document.querySelector('.pscale').innerHTML; document.body.classList.add('printing'); }); await adm.emulateMedia({ media: 'print' });
+  await adm.pdf({ path: path.join(OUT, 'z_form.pdf'), format: 'A4', printBackground: true, preferCSSPageSize: true });
+  await adm.emulateMedia({ media: 'screen' }); await adm.evaluate(() => { document.body.classList.remove('printing'); document.getElementById('print').innerHTML = ''; });
+  { let x = adm.waitForEvent('download'); await adm.click('[data-xls=buy]'); x = await x; await x.saveAs(path.join(OUT, 'z_form.xlsx')); }
+  await adm.fill('input[data-id=n33]', '새 물품'); await adm.press('input[data-id=n33]', 'Tab'); await sleep(600);
+  ok(sa.get('inv_buy/' + rid).qty.n33 === '새 물품', '빈 줄 33에 품명 직접 적기'); await adm.evaluate(() => document.activeElement.blur()); await sleep(300);
+  await adm.setViewportSize({ width: 390, height: 800 }); await sleep(200); await shot(adm, 'z_phone');
+  ok(await adm.evaluate(() => document.documentElement.scrollWidth <= 390), '390px 가로로 안 넘침');
   await adm.evaluate(() => window.__invAdm._test.tab('settle')); await sleep(300);
   await adm.setViewportSize({ width: 390, height: 800 }); await sleep(200);
   { const iw = await adm.evaluate(() => Math.min(...[...document.querySelectorAll('input[data-k=iname]')].map(i => i.getBoundingClientRect().width))); ok(iw >= 180, '390px: 결산 품목 칸 넓이 ' + Math.round(iw) + 'px'); ok(await adm.locator('input[data-k=iunit]').first().isVisible(), '휴대폰에서도 단위 고치기 칸 보임'); await shot(adm, 'e1_settle_edit_390'); }
   await adm.setViewportSize({ width: 1280, height: 900 });
-  await adm.evaluate(() => window.__invAdm._test.tab('buy')); await sleep(300);
   await adm.click('[data-iedit]'); await sleep(200);
   ok(await adm.locator('input[data-k=iname]').count() === 0, '고치기 끄면 보통 표');
 
