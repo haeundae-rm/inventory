@@ -351,3 +351,6 @@ input.ti#new-사우나{font:600 14px var(--f-body);padding:8px 10px;border:1.5px
 .ftab tr.has .fq{border-color:#22C55E;background:#F0FDF4}
 .wleg{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:11px}.wleg span{display:inline-flex;align-items:center;gap:4px}.wleg span:before{content:"";width:14px;height:10px;background:var(--c);border:1px solid #0003}
 .pr input.rq{width:100%;border:1px solid #93C5FD;border-radius:4px;text-align:right;font:inherit;padding:1px 3px;background:#fff}
+.ftab tr.fg td{border:1.5px solid #555;padding:7px 10px;font-size:14.5px;text-align:left}
+.ftab tr.fg td b{color:#0F172A;font-weight:900}.ftab tr.fg td span{float:right;font-weight:800;color:#0F2A5C}
+.ftab td.fn{font-size:15px}

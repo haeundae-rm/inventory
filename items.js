@@ -11,7 +11,7 @@ export const WAREHOUSES = [
 ];
 
 // 창고 색 (1/2 부소장: 예전 '저장품 재고조사' 양식 색 — 품목 칸 바탕)
-export const WH_COLOR = { w14: '#F2DCDB', b4: '#FBD4B4', f16: '#C6E0B4', f7: '#E2EFDA', skip: '#D9D9D9', '': '#FFFFFF' };
+export const WH_COLOR = { w14: '#F4CCCC', b4: '#F9CB9C', f16: '#B6D7A8', f7: '#C9DAF8', skip: '#D9D9D9', '': '#FFFFFF' };   // 1/2 시인성: 창고끼리 확실히 다르게 (7층은 파랑)
 
 // [이름, 창고] — 지금 쓰는 '저장품 재고조사' 표 순서
 const ROOM = [
