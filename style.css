@@ -343,13 +343,15 @@ body:not(.adm) .card.head{padding:10px 14px;border-radius:14px;box-shadow:none}b
 .wlegs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}.wlegs::-webkit-scrollbar{display:none}
 .wl{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border:1px solid #D5DDE8;border-radius:99px;background:#fff;color:#334155;font:600 13px var(--f-body)}
 .wl i{width:9px;height:9px;border-radius:50%;background:var(--c)}.wl b{font:700 13px var(--f-num);color:#0F172A}.wl.ok b{color:#1E7B45}.wl:active{background:#F2F6FC}
-body.wform main{max-width:1280px}
+body.wform main{max-width:1720px}
 .form3{margin:0}.form3 .hint{margin:12px 4px 0;font-size:13.5px}
-/* 창고마다 한 칸: 넓으면 3칸, 중간은 2칸(셋째 창고들은 오른쪽 아래), 휴대폰은 1칸 */
+/* 창고 카드 배치: 아주 넓으면 14층(두 칸) · 지하4층 · 나머지, 보통 PC 는 14층(두 칸) + 오른쪽에 나머지, 태블릿은 14층이 위 · 나머지 아래, 휴대폰은 한 칸 */
 .fcols{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}.fcol{display:grid;gap:14px;min-width:0}
-@media (min-width:700px){.fcols{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr}.fcol:first-child{grid-row:1/3}}
-@media (min-width:1100px){.fcols{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none}.fcol:first-child{grid-row:auto}}
-.ftab{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;background:#fff;border:1px solid rgba(226,232,240,.95);border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.05)}
+.fbx{background:#fff;border:1px solid rgba(226,232,240,.95);border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.05)}
+@media (min-width:700px){.fcols{grid-template-columns:repeat(2,minmax(0,1fr))}.fcol:has(>.two){grid-column:span 2}.fbx.two .fts{display:grid;grid-template-columns:1fr 1fr;align-items:start}.fbx.two .ftab+.ftab{border-left:1px solid #E2E8F0}}
+@media (min-width:1100px){.fcols{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto 1fr}.fcol:has(>.two){grid-row:1/3}}
+@media (min-width:1500px){.fcols{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none}.fcol:has(>.two){grid-row:auto}}
+.ftab{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
 .ftab .c1{width:46px}.ftab .c3{width:138px}
 @media(max-width:430px){.ftab .c1{width:36px}.ftab .c3{width:120px}.ftab td.fqc{padding:5px 4px 5px 2px!important}.ftab td.fqc>div{gap:5px!important}.ftab .fu{flex-basis:31px!important;font-size:13px!important}}   /* 좁은 휴대폰: 품목 이름 자리를 더 */
 .ftab td{height:48px;padding:0;border-top:1px solid #EEF2F7;vertical-align:middle}
@@ -360,8 +362,18 @@ body.wform main{max-width:1280px}
 .ftab .fq:focus{background:#fff;border-color:#1D3A6E;box-shadow:0 0 0 3px #1D3A6E22}
 .ftab tr.has .fq{border-color:#BFE5CF;background:#EFFAF3;color:#14532D}.ftab tr.has .fq:focus{background:#fff;border-color:#1D3A6E}
 .ftab tr.fi:focus-within td{background:#F5F8FD}
-.ftab tr.fg td{height:auto;border:0;padding:14px 16px 12px;background:#fff;background:color-mix(in srgb,var(--c) 9%,#fff)}
-.ftab tr.fg i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:8px}.ftab tr.fg b{font-size:16.5px;font-weight:800;color:#0F172A;letter-spacing:-.3px}.ftab tr.fg span{float:right;font:700 15px/1.6 var(--f-num);color:#334155}
-.ftab tr.fg div{height:5px;margin-top:10px;border-radius:9px;background:#fff;overflow:hidden}.ftab tr.fg em{display:block;height:100%;border-radius:9px;background:var(--c);transition:width .3s}
+.fbx .fg{padding:14px 16px 12px;background:#fff;background:color-mix(in srgb,var(--c) 9%,#fff)}
+.fbx .fg i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:8px}.fbx .fg b{font-size:16.5px;font-weight:800;color:#0F172A;letter-spacing:-.3px}.fbx .fg span{float:right;font:700 15px/1.6 var(--f-num);color:#334155}
+.fbx .fg div{height:5px;margin-top:10px;border-radius:9px;background:#fff;overflow:hidden}.fbx .fg em{display:block;height:100%;border-radius:9px;background:var(--c);transition:width .3s}
 body:not(.adm) .item .nm{font-size:18px;font-weight:700;color:#0F172A}body:not(.adm) .item.has{border-color:#BFE5CF;background:#fff}body:not(.adm) .item .qty{height:52px;border:1px solid #D5DDE8;border-radius:12px;background:#F8FAFC;font-size:24px;font-weight:700;color:#0F172A}body:not(.adm) .item.has .qty{background:#EFFAF3;border-color:#BFE5CF}body:not(.adm) .item .qty:focus{background:#fff;border-color:#1D3A6E}
 body:not(.adm) .pm{height:52px;flex-basis:52px;border-radius:12px;background:#E6EDF8;color:#1D3A6E;font-weight:600}body:not(.adm) .chip{border:1px solid #D5DDE8;font-weight:600}body:not(.adm) .chip.on{background:#1D3A6E;border-color:#1D3A6E}
+
+/* 🖨 조사표 인쇄 (1/2): A4 세로 한 장 */
+.prb{flex:none;min-height:30px;padding:0 13px;border:1px solid #D5DDE8;border-radius:99px;background:#fff;color:#1D3A6E;font:700 13px var(--f-body)}.card.head .row>b{flex:1}
+#print .paper.fp{padding:0 .5mm}.fp{font-family:var(--f-body);color:#111}.fph{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:.6mm solid #0F2A5C;padding-bottom:2mm;margin-bottom:3mm}.fph h1{margin:0;font-size:19pt;font-weight:900;color:#0F2A5C;letter-spacing:-.5px}.fph p{margin:0;font-size:10pt;color:#475569}
+.fpc{display:flex;gap:3mm;align-items:flex-start}.paper.fp .fpc table{flex:1;width:0;border-collapse:collapse;table-layout:fixed}
+.paper.fp td{height:var(--rh);padding:0 1mm;border:.2mm solid #B8C2D0;font-size:9.5pt;line-height:1.05;overflow:hidden;white-space:nowrap}
+.paper.fp tr.g td{background:color-mix(in srgb,var(--c) 16%,#fff);border-left:1.4mm solid var(--c);font-weight:800;font-size:10pt;padding-left:2mm}
+.paper.fp td.k{text-align:center;color:#64748B;font-size:8pt;padding:0}.paper.fp td.m{font-weight:600}.paper.fp td.m.s{font-size:7.6pt;letter-spacing:-.3px}.paper.fp td.q{text-align:center;font:800 11pt var(--f-num)}.paper.fp td.u{text-align:center;color:#475569;font-size:8pt;padding:0}
+.fps{display:flex;gap:10mm;margin-top:3mm;padding:2.4mm 3mm;border:.2mm solid #B8C2D0;font-size:10pt}
+@media print{body.printing{background:#fff!important}}

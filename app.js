@@ -5,7 +5,7 @@ import { WAREHOUSES, WH_COLOR, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2027.01.02-10';
+const APP_VER = '2027.01.02-11';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -212,18 +212,22 @@ function formRow(x, n) {
 const WH_ACC = { w14: '#D64B6A', b4: '#DD8420', f16: '#2B9A59', f7: '#3A6FD8', '': '#64748B' };
 const acc = id => WH_ACC[id] || WH_ACC[''];
 function legHtml() { const L = live('객실'); return whList().map(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return ''; const [a, b] = prog(l); return '<button class="wl' + (a === b ? ' ok' : '') + '" style="--c:' + acc(w.id) + '" data-jump="' + w.id + '" title="이 창고로 가기"><i></i>' + esc(w.name) + ' <b>' + a + '/' + b + '</b></button>'; }).join(''); }
-function drawLeg() { const el = document.querySelector('.wlegs'); if (el) el.innerHTML = legHtml(); document.querySelectorAll('.form3 tr.fg').forEach(tr => { const nm = tr.querySelector('b').textContent; const w = whList().find(x => x.name === nm); if (!w) return; const [a, b] = prog(live('객실').filter(x => inWh(x, w.id))); tr.querySelector('span').textContent = a + ' / ' + b + (a === b ? ' ✓' : ''); tr.querySelector('em').style.width = a / b * 100 + '%'; }); }
+function drawLeg() { const el = document.querySelector('.wlegs'); if (el) el.innerHTML = legHtml(); document.querySelectorAll('.form3 .fg').forEach(tr => { const nm = tr.querySelector('b').textContent; const w = whList().find(x => x.name === nm); if (!w) return; const [a, b] = prog(live('객실').filter(x => inWh(x, w.id))); tr.querySelector('span').textContent = a + ' / ' + b + (a === b ? ' ✓' : ''); tr.querySelector('em').style.width = a / b * 100 + '%'; }); }
 function formV(m, r) {
   // 1/2 부소장 「시인성 최우선」: 창고별로 묶고 창고마다 색 띠 제목 (NO 는 양식 순서 그대로)
   // 1/2 부소장 「항목별로 나누면 더 좋을 것 같아 · 글자 두 줄 안 되게」: 첫째 칸 14층 · 둘째 칸 지하4층 · 셋째 칸 나머지(16층 · 7층). 이름은 한 줄 (fitNames)
   const L = live('객실'); let n = 0;
-  const grps = whList().map(w => ({ w, l: L.filter(x => inWh(x, w.id)) })).filter(g => g.l.length).map(g => Object.assign(g, { rows: g.l.map(x => formRow(x, ++n)).join('') }));
+  const grps = whList().map(w => ({ w, l: L.filter(x => inWh(x, w.id)) })).filter(g => g.l.length).map(g => Object.assign(g, { rows: g.l.map(x => formRow(x, ++n)) }));
   const cols = [grps.slice(0, 1), grps.slice(1, 2), grps.slice(2)].filter(c => c.length);
-  const grp = e => { const [a, b] = prog(e.l); return '<tr class="fg" id="wh-' + e.w.id + '"><td colspan="3"><i></i><b>' + esc(e.w.name) + '</b><span>' + a + ' / ' + b + (a === b ? ' ✓' : '') + '</span><div><em style="width:' + a / b * 100 + '%"></em></div></td></tr>'; };
+  // 1/2 부소장 「14층이 너무 길어서 두 줄로」: 30개 넘는 창고는 한 카드 안에서 좌우 두 칸 (왼쪽 다 적고 오른쪽으로). 휴대폰은 한 칸
+  const tab = h => '<table class="ftab"><colgroup><col class="c1"><col><col class="c3"></colgroup><tbody>' + h.join('') + '</tbody></table>';
+  const box = g => { const [a, b] = prog(g.l), two = g.rows.length > 30, k = Math.ceil(g.rows.length / 2);
+    return '<section class="fbx' + (two ? ' two' : '') + '" style="--c:' + acc(g.w.id) + '"><div class="fg" id="wh-' + g.w.id + '"><i></i><b>' + esc(g.w.name) + '</b><span>' + a + ' / ' + b + (a === b ? ' ✓' : '') + '</span><div><em style="width:' + a / b * 100 + '%"></em></div></div><div class="fts">' +
+      (two ? tab(g.rows.slice(0, k)) + tab(g.rows.slice(k)) : tab(g.rows)) + '</div></section>'; };
   m.innerHTML = '<div class="stick"><div class="card head" id="head"></div><div class="wlegs">' + legHtml() + '</div></div>' +
     (!cntReady ? '<div class="notice">기록을 불러오는 중이에요…</div>' :
     '<div class="form3"><div class="fcols">' +
-    cols.map(c => '<div class="fcol">' + c.map(g => '<table class="ftab" style="--c:' + acc(g.w.id) + '"><colgroup><col class="c1"><col><col class="c3"></colgroup><tbody>' + grp(g) + g.rows + '</tbody></table>').join('') + '</div>').join('') + '</div>' +
+    cols.map(c => '<div class="fcol">' + c.map(box).join('') + '</div>').join('') + '</div>' +
     '<p class="hint">칸을 누르고 바로 적으면 저절로 저장돼요. 없으면 0, 칸을 비우면 안 센 것으로 돼요.</p></div>') +
     '<button class="btn ghost" data-go="wh">창고별로 크게 보며 세기</button><button class="btn" data-finish="1">객실 조사 다 했어요</button>';
   drawHead(); fitNames(m);
@@ -248,10 +252,30 @@ function countV(m) {
     rows + (part === '객실' ? '<button class="btn" data-go="wh">창고 목록으로</button>' : '<button class="btn" data-finish="1">' + part + ' 조사 다 했어요</button>');
   drawHead();
 }
+// ---------- 🖨 인쇄 (1/2 부소장): 지금 보는 조사표를 A4 한 장으로. 적은 숫자는 채워지고 안 센 칸은 빈칸 → 손으로 적는 용지로도 씀
+function paperHtml(r) {
+  const L = live(part), groups = part === '객실' ? whList().map(w => ({ nm: w.name, c: acc(w.id), l: L.filter(x => inWh(x, w.id)) })).filter(g => g.l.length) : [{ nm: part + ' 재고조사', c: '#1D3A6E', l: L }];
+  let n = 0; const ent = []; groups.forEach(g => { ent.push({ g }); g.l.forEach(x => ent.push({ x, c: g.c, n: ++n })); });
+  const nc = ent.length > 46 ? 3 : 2, per = Math.ceil(ent.length / nc), cols = [];
+  for (let i = 0; i < nc; i++) { const c = ent.splice(0, per); if (c.length && c[c.length - 1].g && ent.length) ent.unshift(c.pop()); if (c.length) cols.push(c); }   // 창고 제목만 맨 아래 남지 않게
+  if (ent.length) cols[cols.length - 1].push(...ent);
+  const by = [...new Set(Object.keys(cnt).map(k => cnt[k].by).filter(Boolean))].join(', ') || name, [d, all] = prog(L), rows = Math.max(...cols.map(c => c.length));
+  return '<div class="paper fp" style="--rh:' + Math.min(9, Math.floor(2380 / rows) / 10) + 'mm"><div class="fph"><h1>' + r.y + '년 ' + r.m + '월 ' + (part === '객실' ? '저장품' : part) + ' 재고조사</h1><p>조사한 품목 ' + d + ' / ' + all + '</p></div><div class="fpc">' +
+    cols.map(c => '<table><colgroup><col style="width:7mm"><col><col style="width:13mm"><col style="width:9mm"></colgroup><tbody>' + c.map(e => e.g ? '<tr class="g" style="--c:' + e.g.c + '"><td colspan="4">' + esc(e.g.nm) + '</td></tr>'
+      : '<tr style="--c:' + e.c + '"><td class="k">' + e.n + '</td><td class="m' + (e.x.name.length > 13 ? ' s' : '') + '">' + esc(e.x.name) + '</td><td class="q">' + valOf(e.x.id) + '</td><td class="u">' + esc(e.x.unit || '') + '</td></tr>').join('') + '</tbody></table>').join('') +
+    '</div><div class="fps"><span>조사자 : ' + esc(by) + '</span><span>부서 : ' + (part === '사우나' ? '사우나' : '객실팀') + '</span><span>조사일 : ' + String(r.day || '').replace(/-/g, '.') + '</span></div></div>';
+}
+function printForm() {
+  const r = openRound(); if (!r || !part) return; const p = document.getElementById('print'); flushAll();
+  p.innerHTML = paperHtml(r); document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); p.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => { try { window.print(); } catch (e) { toast('이 휴대폰에서는 인쇄 창을 열지 못했어요 · PC 에서 열어 주세요'); done(); } }, 60);
+}
 function drawHead() {
   const h = $('#head'); if (!h) return;
   const [d, t] = prog(curList());
-  h.innerHTML = '<div class="row"><b>입력 <span class="num">' + d + ' / ' + t + '</span></b><span class="pill ' + (d === t ? 'ok' : '') + '">' + (d === t ? '다 셌음' : '남은 ' + (t - d) + '개') + '</span></div>' + bar(d, t);
+  h.innerHTML = '<div class="row"><b>입력 <span class="num">' + d + ' / ' + t + '</span></b><span class="pill ' + (d === t ? 'ok' : '') + '">' + (d === t ? '다 셌음' : '남은 ' + (t - d) + '개') + '</span><button class="prb" data-pform="1">인쇄</button></div>' + bar(d, t);
 }
 function itemState(id) {
   if (drafts[id] !== undefined) return '<span class="stt wait">' + (drafts[id] === null ? '지우는 중…' : '입력 중…') + '</span>';
@@ -366,6 +390,7 @@ document.addEventListener('click', e => {
   if (d.toWorker) { mode = 'worker'; lsSet('inv_mode', 'worker'); screen = 'home'; render(); window.scrollTo(0, 0); return; }
   if (d.go === 'hub') { flushAll(); BACK.up('../hub/#stock'); return; }
   if (mode === 'admin' && isAdm) { ADM.click(t, e); return; }
+  if (d.pform) { printForm(); return; }
   if (d.jump !== undefined) { const el = document.getElementById('wh-' + d.jump), st = document.querySelector('.stick'); if (el) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - (st ? st.getBoundingClientRect().bottom : 0) - 8, behavior: 'smooth' }); return; }
   if (d.addItem) { addDlg = { name: '', unit: UNITS[part][0], err: '' }; drawDlg(); return; }
   if (d.aiUnit) { addDlg.name = ($('#ai-name') || {}).value || ''; addDlg.unit = d.aiUnit; addDlg.err = ''; drawDlg(); return; }
