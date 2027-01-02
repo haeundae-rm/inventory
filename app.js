@@ -5,7 +5,7 @@ import { WAREHOUSES, WH_COLOR, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2027.01.02-5';
+const APP_VER = '2027.01.02-6';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -195,17 +195,20 @@ function formRow(x, n) {
   return '<tr class="fi' + (h ? ' has' : '') + '" id="it-' + x.id + '" data-n="' + n + '"><td class="no">' + n + '</td><td class="fn" style="background:' + (WH_COLOR[x.wh] || WH_COLOR['']) + '">' + esc(x.name) +
     (x.unit ? ' <small>' + esc(x.unit) + '</small>' : '') + '</td><td class="fqc">' + q + '</td></tr>';
 }
-function drawLeg() { const el = document.querySelector('.wlegs'); if (!el) return; const L = live('객실'); el.innerHTML = whList().map(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return ''; const [a, b] = prog(l); return '<span class="wl" style="--c:' + (WH_COLOR[w.id] || WH_COLOR['']) + '"><i></i>' + esc(w.name) + ' <b>' + a + '/' + b + '</b></span>'; }).join(''); }
+function legHtml() { const L = live('객실'); return whList().map(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return ''; const [a, b] = prog(l); return '<span class="wl" style="--c:' + (WH_COLOR[w.id] || WH_COLOR['']) + '"><i></i>' + esc(w.name) + ' <b>' + a + '/' + b + '</b></span>'; }).join(''); }
+function drawLeg() { const el = document.querySelector('.wlegs'); if (el) el.innerHTML = legHtml(); document.querySelectorAll('.form3 tr.fg').forEach(tr => { const nm = tr.querySelector('b').textContent; const w = whList().find(x => x.name === nm); if (!w) return; const [a, b] = prog(live('객실').filter(x => inWh(x, w.id))); tr.querySelector('span').textContent = a + ' / ' + b + (a === b ? ' ✓' : ''); }); }
 function formV(m, r) {
-  const L = live('객실'), per = Math.ceil(L.length / 3) || 1;
-  const cols = [0, 1, 2].map(c => L.slice(c * per, (c + 1) * per)).filter(c => c.length);
-  const leg = whList().map(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return ''; const [a, b] = prog(l);
-    return '<span class="wl" style="--c:' + (WH_COLOR[w.id] || WH_COLOR['']) + '"><i></i>' + esc(w.name) + ' <b>' + a + '/' + b + '</b></span>'; }).join('');
-  m.innerHTML = '<div class="stick"><div class="card head" id="head"></div><div class="wlegs">' + leg + '</div></div>' +
+  // 1/2 부소장 「시인성 최우선」: 창고별로 묶고 창고마다 색 띠 제목 (NO 는 양식 순서 그대로)
+  const L = live('객실'); const ent = []; let n = 0;
+  whList().forEach(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return; ent.push({ w, l }); l.forEach(x => ent.push({ x, n: ++n })); });
+  const per = Math.ceil(ent.length / 3) || 1;
+  const cols = [0, 1, 2].map(c => ent.slice(c * per, (c + 1) * per)).filter(c => c.length);
+  const grp = e => { const [a, b] = prog(e.l); return '<tr class="fg"><td colspan="3" style="background:' + (WH_COLOR[e.w.id] || WH_COLOR['']) + '"><b>' + esc(e.w.name) + '</b><span>' + a + ' / ' + b + (a === b ? ' ✓' : '') + '</span></td></tr>'; };
+  m.innerHTML = '<div class="stick"><div class="card head" id="head"></div><div class="wlegs">' + legHtml() + '</div></div>' +
     (!cntReady ? '<div class="notice">기록을 불러오는 중이에요…</div>' :
     '<div class="form3"><h2 class="ftitle">' + (r ? r.y + '년 ' + r.m + '월 ' : '') + '저장품 재고조사</h2><div class="fcols">' +
-    cols.map((c, ci) => '<table class="ftab"><thead><tr><th>NO</th><th>품목</th><th>재고량</th></tr></thead><tbody>' + c.map((x, k) => formRow(x, ci * per + k + 1)).join('') + '</tbody></table>').join('') + '</div>' +
-    '<p class="hint">· 품목 칸 색이 창고예요 (위 색 표시). 재고량 칸을 누르면 ' + (TOUCH ? '숫자판이 떠요 · \'확인 · 다음\'으로 다음 품목' : '바로 적을 수 있어요 · Enter 로 다음 품목') + '.<br>· 칸을 비우면 \'안 셈\'으로 돌아가요.</p></div>') +
+    cols.map(c => '<table class="ftab"><thead><tr><th>NO</th><th>품목</th><th>재고량</th></tr></thead><tbody>' + c.map(e => e.w ? grp(e) : formRow(e.x, e.n)).join('') + '</tbody></table>').join('') + '</div>' +
+    '<p class="hint">· 창고별로 묶여 있어요. 품목 칸 색 = 창고. 재고량 칸을 누르면 ' + (TOUCH ? '숫자판이 떠요 · \'확인 · 다음\'으로 다음 품목' : '바로 적을 수 있어요 · Enter 로 다음 품목') + '.<br>· 칸을 비우면 \'안 셈\'으로 돌아가요.</p></div>') +
     '<button class="btn ghost" data-go="wh">창고별로 세기 (예전 화면)</button><button class="btn" data-finish="1">객실 조사 다 했어요</button>';
   drawHead();
 }
