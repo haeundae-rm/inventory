@@ -78,12 +78,13 @@ const text = p => p.evaluate(() => document.body.innerText);
     await hm.fill('#it-' + fid + ' input.fq', '7'); await hm.press('#it-' + fid + ' input.fq', 'Enter');
     ok(await waitFor(hm, id => { const c = [...(window.__DB ? [] : [])]; return document.querySelector('#it-' + id).classList.contains('has'); }, fid, 4000), '📋 양식 재고량 칸에 바로 적기 → 칸이 초록'); 
     await hm.fill('#it-' + fid + ' input.fq', ''); await hm.press('#it-' + fid + ' input.fq', 'Tab'); await hm.waitForTimeout(1200); }
+  { const d = db.docs.get('inv_items/r003'); hm.__old = d.name; await adm.evaluate(() => window.__fdb('write', { uid: 'Fz4T5ZzIxShOdVkNpF9gzMmOLED2', path: 'inv_items/r003', data: { name: '新 어메니티 펌프 WHITE(그로운)' }, merge: true })); await sleep(900); }
   await hm.evaluate(() => { window.print = () => {}; }); await hm.click('[data-pform]'); await sleep(200);
   await hm.setViewportSize({ width: 733, height: 1000 }); await hm.emulateMedia({ media: 'print' });   // A4 안쪽 194mm
-  const pr = await hm.evaluate(() => ({ n: document.querySelectorAll('#print tr:not(.g)').length === document.querySelectorAll('.fi').length, g: document.querySelectorAll('#print tr.g').length, cut: [...document.querySelectorAll('#print td.m')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent) }));
+  const pr = await hm.evaluate(() => ({ n: document.querySelectorAll('#print tr:not(.g)').length === document.querySelectorAll('.fi').length, g: document.querySelectorAll('#print tr.g').length, long: (x => ({ t: x.textContent, s: parseFloat(getComputedStyle(x).fontSize), w: x.scrollWidth, c: x.clientWidth }))(document.querySelectorAll('#print td.m')[2]), cut: [...document.querySelectorAll('#print td.m')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent) }));
   const pdf = await hm.pdf({ path: path.join(OUT, '객실_재고조사_인쇄.pdf'), preferCSSPageSize: true, printBackground: true }); const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
   ok(pages === 1 && pr.n && pr.g === 4, '🖨 근무자 인쇄: A4 ' + pages + '장 · 품목 모두 · 창고 4곳');
-  ok(!pr.cut.length, '🖨 인쇄 이름 안 잘림 ' + pr.cut); await hm.emulateMedia({ media: 'screen' }); await hm.setViewportSize({ width: 360, height: 740 }); await hm.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  ok(!pr.cut.length, '🖨 인쇄 이름 안 잘림 (긴 이름 포함) ' + pr.cut); ok(/WHITE\(그로운\)/.test(pr.long.t) && pr.long.s >= 8.5, '🖨 긴 이름 글자 ' + JSON.stringify(pr.long)); await adm.evaluate(o => window.__fdb('write', { uid: 'Fz4T5ZzIxShOdVkNpF9gzMmOLED2', path: 'inv_items/r003', data: { name: o }, merge: true }), hm.__old); await hm.emulateMedia({ media: 'screen' }); await hm.setViewportSize({ width: 360, height: 740 }); await hm.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await hm.click('.wlegs [data-jump=f7]'); await sleep(900); ok(await hm.evaluate(() => { const a = document.getElementById('wh-f7').getBoundingClientRect().top, b = document.querySelector('.stick').getBoundingClientRect().bottom; return a >= b - 1 && a < innerHeight; }), '📋 위 창고 이름 누르면 그 창고로'); await hm.evaluate(() => scrollTo(0, 0));
   await shot(hm, 'w1b_form');
   await hm.click('[data-go="wh"]');

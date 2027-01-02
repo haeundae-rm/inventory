@@ -5,7 +5,7 @@ import { WAREHOUSES, WH_COLOR, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2027.01.02-11';
+const APP_VER = '2027.01.02-12';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -259,10 +259,12 @@ function paperHtml(r) {
   const nc = ent.length > 46 ? 3 : 2, per = Math.ceil(ent.length / nc), cols = [];
   for (let i = 0; i < nc; i++) { const c = ent.splice(0, per); if (c.length && c[c.length - 1].g && ent.length) ent.unshift(c.pop()); if (c.length) cols.push(c); }   // 창고 제목만 맨 아래 남지 않게
   if (ent.length) cols[cols.length - 1].push(...ent);
+  // 이름 칸(약 35mm)에 한 줄로 들어가게 글자 크기를 이름 길이로 정함 (인쇄 화면은 미리 재 볼 수 없어서)
+  const mm = nc === 3 ? 34.5 : 66, pt = s => { const em = [...s].reduce((a, c) => a + (/[\u1100-\uffff]/.test(c) ? 0.96 : /[A-Z0-9%]/.test(c) ? 0.68 : c === ' ' ? 0.28 : 0.45), 0); return Math.max(5.5, Math.min(9.5, Math.floor(mm / em / 0.3528 * 10) / 10)); };
   const by = [...new Set(Object.keys(cnt).map(k => cnt[k].by).filter(Boolean))].join(', ') || name, [d, all] = prog(L), rows = Math.max(...cols.map(c => c.length));
   return '<div class="paper fp" style="--rh:' + Math.min(9, Math.floor(2380 / rows) / 10) + 'mm"><div class="fph"><h1>' + r.y + '년 ' + r.m + '월 ' + (part === '객실' ? '저장품' : part) + ' 재고조사</h1><p>조사한 품목 ' + d + ' / ' + all + '</p></div><div class="fpc">' +
-    cols.map(c => '<table><colgroup><col style="width:7mm"><col><col style="width:13mm"><col style="width:9mm"></colgroup><tbody>' + c.map(e => e.g ? '<tr class="g" style="--c:' + e.g.c + '"><td colspan="4">' + esc(e.g.nm) + '</td></tr>'
-      : '<tr style="--c:' + e.c + '"><td class="k">' + e.n + '</td><td class="m' + (e.x.name.length > 13 ? ' s' : '') + '">' + esc(e.x.name) + '</td><td class="q">' + valOf(e.x.id) + '</td><td class="u">' + esc(e.x.unit || '') + '</td></tr>').join('') + '</tbody></table>').join('') +
+    cols.map(c => '<table><colgroup><col style="width:6mm"><col><col style="width:12mm"><col style="width:7.5mm"></colgroup><tbody>' + c.map(e => e.g ? '<tr class="g" style="--c:' + e.g.c + '"><td colspan="4">' + esc(e.g.nm) + '</td></tr>'
+      : '<tr style="--c:' + e.c + '"><td class="k">' + e.n + '</td><td class="m" style="font-size:' + pt(e.x.name) + 'pt">' + esc(e.x.name) + '</td><td class="q">' + valOf(e.x.id) + '</td><td class="u">' + esc(e.x.unit || '') + '</td></tr>').join('') + '</tbody></table>').join('') +
     '</div><div class="fps"><span>조사자 : ' + esc(by) + '</span><span>부서 : ' + (part === '사우나' ? '사우나' : '객실팀') + '</span><span>조사일 : ' + String(r.day || '').replace(/-/g, '.') + '</span></div></div>';
 }
 function printForm() {
