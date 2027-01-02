@@ -15,6 +15,7 @@
 | `index.html` | 화면 틀 (스크립트·스타일 주소 끝 `?v=버전`) |
 | `app.js` | 근무자 화면 · 관리자 로그인 · 공통 (APP_VER) |
 | `admin.js` | 관리자 화면 전부 (`setupAdmin(ctx)` 하나 — 나중에 '객실 통합 관리' 재고 메뉴로 옮기기 쉽게) |
+| `buyform.js` | 사우나 구매신청서 양식 (1/2 부소장 PDF: 32개 품목 + 빈 줄 2, 결산 품목과는 ID 로 연결) |
 | `items.js` | 처음 품목 목록 · 창고 4곳 (관리자 '기본 품목 넣기' 때 한 번만 사용) |
 | `store.js` | Firestore 읽기·쓰기 한 곳 (정비 레포트 `app/store.js` 복사 + `patch`) |
 | `style.css` · `sw.js` · `manifest.json` · `version.json` · `icon-*.png` | 디자인 · 오프라인 열기 · 홈 화면 아이콘 · 새 버전 확인 |
