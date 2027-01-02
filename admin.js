@@ -138,14 +138,14 @@ export function setupAdmin(ctx) {
     if (!r) return '';
     const rows = settleRows(r), first = !prevRound(r), lock = r.status === '마감';
     return '<div class="note"><b>세는 것은 재고 하나만.</b> 전월이월 = 지난달 조사값, 당월입고 = 지난달 구매신청서에서 \'입고 완료\' 표시한 수량이 자동으로 들어가요. ' +
-      '<b>당월출고 = 전월이월 + 당월입고 − 당월재고</b> 로 계산돼요. 흰 칸은 직접 고칠 수 있어요 (고친 칸은 \'직접\').<br><b>당월재고</b>는 근무자가 재고조사 앱 \'사우나 재고조사\'에서 넣은 값이 들어와요. 여기서 바로 고쳐도 돼요.' +
+      '<b>당월출고 = 전월이월 + 당월입고 − 당월재고</b> 로 계산돼요. 흰 칸은 직접 고칠 수 있어요 (고친 칸은 \'직접\'). <b>당월출고를 고치면 당월재고가 거꾸로 맞춰져요</b> (재고 = 이월 + 입고 − 출고).<br><b>당월재고</b>는 근무자가 재고조사 앱 \'사우나 재고조사\'에서 넣은 값이 들어와요. 여기서 바로 고쳐도 돼요.' +
       (first ? '<br><b>첫 달이라 지난달 기록이 없어요</b> → 전월이월을 지금 쓰시는 세부결산 엑셀의 숫자로 한 번만 넣어 주세요.' : '') + '</div>' +
       '<div class="tools">' + saveBtn() + '<button class="btn" data-xls="settle">엑셀 내려받기 (소모품 세부결산 양식)</button>' + itemTools() + (cntReady ? '' : '<span class="s">불러오는 중…</span>') + '</div>' + syncBand() +
-      '<div class="scroll"><table class="t sv"' + nmW() + '>' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>전월이월</th><th>당월입고</th><th>당월출고 (자동)</th><th>당월재고 (입력)</th></tr></thead><tbody>' +
+      '<div class="scroll"><table class="t sv"' + nmW() + '>' + SV_COLS + '<thead><tr><th>번호</th><th>품목</th><th>단위</th><th>전월이월</th><th>당월입고</th><th>당월출고</th><th>당월재고</th></tr></thead><tbody>' +
       rows.map(o => '<tr><td class="n no">' + o.no + '</td>' + nmCells(o.x, o.no) +
         '<td class="n" data-l="전월이월"><span class="src">' + o.c.src + '</span><input class="ni" data-k="carry" data-id="' + o.x.id + '" value="' + o.c.v + '"' + (lock ? ' disabled' : '') + '></td>' +
         '<td class="n" data-l="당월입고"><span class="src">' + o.b.src + '</span><input class="ni" data-k="inb" data-id="' + o.x.id + '" value="' + o.b.v + '"' + (lock ? ' disabled' : '') + '></td>' +
-        '<td class="n ' + (o.out !== undefined && o.out < 0 ? 'bad' : 'auto') + '" data-l="당월출고 (자동)">' + (o.out === undefined ? '—' : o.out + (o.out < 0 ? ' ⚠' : '')) + '</td>' +
+        '<td class="n' + (o.out !== undefined && o.out < 0 ? ' bad' : '') + '" data-l="당월출고"><input class="ni" data-k="sout" data-id="' + o.x.id + '" value="' + n0(o.out) + '" placeholder="—"' + (lock ? ' disabled' : '') + '>' + (o.out !== undefined && o.out < 0 ? ' ⚠' : '') + '</td>' +
         '<td class="n" data-l="당월재고 (입력)"><input class="ni" data-k="sq" data-id="' + o.x.id + '" value="' + n0(o.q) + '" placeholder="안 셈"' + (lock ? ' disabled' : '') + '></td></tr>').join('') + '</tbody></table></div>' + itemAddRow();
   }
 
@@ -437,6 +437,7 @@ export function setupAdmin(ctx) {
     if ((d.k === 'carry' || d.k === 'inb') && r) op = { k: d.k, rid: r.id, id: d.id, prev: (r[d.k] || {})[d.id] ?? null };
     else if (d.k === 'bq' && r) op = { k: 'bq', rid: r.id, id: d.id, prev: (buyDoc(r).qty || {})[d.id] ?? null, date: buyDoc(r).date || r.day };
     else if (d.k === 'sq' && r && r.status !== '마감') op = { k: 'sq', rid: r.id, id: d.id, prev: num(i.defaultValue) };
+    else if (d.k === 'sout' && r && r.status !== '마감') op = { k: 'sq', rid: r.id, id: d.id, prev: qty(r, d.id) ?? null };
     else if (d.k === 'iname' || d.k === 'iunit') op = { k: d.k, id: d.id, prev: i.defaultValue };
     if (op) { op.nm = ((items().filter(x => x.id === d.id)[0] || {}).name || ''); undoSt.push(op); if (undoSt.length > 50) undoSt.shift(); setTimeout(undoPaint, 0); }
   }
@@ -468,6 +469,13 @@ export function setupAdmin(ctx) {
       w(S.add('inv_counts', { round: r.id, part: '사우나', item: d.id, qty: num(i.value), by, at: S.SERVER_TIME, clientAt: new Date(), uid: u && u.uid }).done); return;
     }
     if (d.k === 'inb' && r) { w(S.patch('inv_rounds/' + r.id, { inb: { [d.id]: num(i.value) } })); return; }
+    if (d.k === 'sout' && r) {   // 1/2 부소장: 당월출고도 바로 고치기 → 당월재고 = 이월 + 입고 − 출고 (재고 한 줄로 남김)
+      if (r.status === '마감') return;
+      const o = num(i.value), c = carryOf(r, d.id).v, b = inbOf(r, d.id).v, q = o === null ? null : c + b - o;
+      if (q !== null && q < 0) { toast('출고가 (전월이월 + 당월입고) ' + (c + b) + '보다 많아요'); i.value = i.defaultValue; undoSt.pop(); undoPaint(); return; }
+      const u = ctx.user(), by = (ctx.who() || ctx.name() || '').slice(0, 20) || '관리자';
+      w(S.add('inv_counts', { round: r.id, part: '사우나', item: d.id, qty: q, by, at: S.SERVER_TIME, clientAt: new Date(), uid: u && u.uid }).done); return;
+    }
     if (d.k === 'bq' && r) { w(S.patch('inv_buy/' + r.id, { qty: { [d.id]: num(i.value) }, date: buyDoc(r).date || r.day })); return; }
     if (d.k === 'bdate' && r) { if (i.value) w(S.patch('inv_buy/' + r.id, { date: i.value })); return; }
     if (d.k === 'iname') { const v = i.value.trim(); if (v) w(S.patch('inv_items/' + d.id, { name: v.slice(0, 40) })); return; }
