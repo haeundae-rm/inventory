@@ -5,7 +5,7 @@ import { WAREHOUSES, WH_COLOR, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2027.01.02-8';
+const APP_VER = '2027.01.02-9';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -154,8 +154,7 @@ function render() {
   if (screen === 'repair') { back = 'home'; title = '가구 보수 접수'; sub = name || ''; }
   if (screen === 'sv') { back = GO ? 'exit' : 'home'; title = sv === 'settle' ? '사우나 결산' : '사우나 구매신청서'; sub = name || ''; }
   if (screen === 'count') { back = part === '객실' ? 'wh' : 'home'; title = part === '객실' ? whName(wh) : part + ' 재고조사'; sub = (name || '') + (r ? ' · ' + r.title : ''); }
-  $('#top').innerHTML = '<div class="top-row">' + (back ? '<button class="back" data-go="' + back + '">‹ 뒤로</button>' : '') + '<h1>' + esc(title) + '</h1></div>' +
-    (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '<div class="sync" id="sync"></div>';
+  $('#top').innerHTML = '<div class="top-row">' + (back ? '<button class="back" data-go="' + back + '">‹ 뒤로</button>' : '') + '<div class="tt"><h1>' + esc(title) + '</h1>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div><div class="sync" id="sync"></div></div>';
   drawSync(); drawBands();
   document.documentElement.style.setProperty('--top-h', $('#top').offsetHeight + 'px');
   const m = $('#main');
@@ -174,15 +173,19 @@ function adminLink() { return '<button class="adminin" data-admin-in="1">' + (is
 function whName(id) { return (WAREHOUSES.filter(w => w.id === id)[0] || { name: '창고 미지정' }).name; }
 function whList() { const ids = WAREHOUSES.map(w => w.id); const extra = live('객실').some(x => ids.indexOf(x.wh) < 0); return extra ? WAREHOUSES.concat([{ id: '', name: '창고 미지정' }]) : WAREHOUSES; }
 const inWh = (x, id) => id ? x.wh === id : WAREHOUSES.every(w => w.id !== x.wh);
+// 첫 화면 큰 버튼: 허브와 같은 선 아이콘
+const HIC = { room: '<path d="M3 18V7M3 13h18v5M21 18v-5a3 3 0 00-3-3h-7v3M7 11.5a1.5 1.5 0 100-.01"/>', sauna: '<path d="M4 16c2.5 3 13.5 3 16 0M8 12c-1-1.5 1-2.5 0-4s1-2.5 0-4M12 12c-1-1.5 1-2.5 0-4s1-2.5 0-4M16 12c-1-1.5 1-2.5 0-4s1-2.5 0-4"/>',
+  office: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>', fix: '<path d="M6 11V6a2 2 0 012-2h8a2 2 0 012 2v5M4 11h16v5H4zM6 16v4M18 16v4"/>' };
+const hic = (k, c) => '<i class="hic ' + c + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + HIC[k] + '</svg></i>';
 function homeV(m, r) {
   const nR = live('객실').length, nS = live('사우나').length, nO = live('사무실').length;
   // 12/14: 사우나 결산 · 구매신청서 버튼은 허브 '미화 / 사우나' · 근무자 앱으로 옮김 (?go=settle|buy)
-  const repair = '<button class="big repair" data-repair="1"><span class="t">가구 보수 접수</span><span class="d">소파쿠션 · 소파 본체 · 의자 — 고장 난 가구를 바로 접수</span></button>';
+  const repair = '<button class="big hb repair" data-repair="1">' + hic('fix', 'am') + '<span class="t">가구 보수 접수</span><span class="d">소파쿠션 · 소파 본체 · 의자 — 고장 난 가구를 바로 접수</span></button>';
   m.innerHTML = '<section class="card"><label class="l" for="nm">이름</label><input class="txt" id="nm" maxlength="20" autocomplete="off" placeholder="이름을 적어 주세요" value="' + esc(name) + '"></section>' +
     (!r ? '<div class="notice"><strong>지금 진행 중인 재고조사가 없어요.</strong><br>관리자가 이번 달 조사를 열면 여기에 나와요.</div>' + repair + adminLink() : '') +
-    (!r ? '' : '<button class="big" data-part="객실"><span class="t">객실 재고조사</span><span class="d">하우스맨(키퍼) · 창고 ' + WAREHOUSES.length + '곳 · ' + nR + '개 품목</span></button>' +
-    '<button class="big" data-part="사우나"><span class="t">사우나 재고조사</span><span class="d">사우나 근무자 · ' + nS + '개 품목</span></button>' +   // 12/11 다시 살림 (근무자 입력)
-    (nO ? '<button class="big" data-part="사무실"><span class="t">사무실 재고조사</span><span class="d">사무실 · ' + nO + '개 품목</span></button>' : '') + repair +
+    (!r ? '' : '<button class="big hb" data-part="객실">' + hic('room', 'bl') + '<span class="t">객실 재고조사</span><span class="d">하우스맨(키퍼) · 창고 ' + WAREHOUSES.length + '곳 · ' + nR + '개 품목</span></button>' +
+    '<button class="big hb" data-part="사우나">' + hic('sauna', 'gr') + '<span class="t">사우나 재고조사</span><span class="d">사우나 근무자 · ' + nS + '개 품목</span></button>' +   // 12/11 다시 살림 (근무자 입력)
+    (nO ? '<button class="big hb" data-part="사무실">' + hic('office', 'vi') + '<span class="t">사무실 재고조사</span><span class="d">사무실 · ' + nO + '개 품목</span></button>' : '') + repair +
     '<p class="hint">· 숫자 칸을 누르고 바로 적으면 돼요.<br>· 숫자를 넣으면 바로 휴대폰에 저장돼요.<br>· 인터넷이 끊겨도 괜찮아요. 연결되면 자동으로 보내요.</p>' + adminLink());
 }
 function prog(list) { return [list.filter(x => has(x.id)).length, list.length]; }
@@ -202,29 +205,32 @@ function whV(m) {
 function formRow(x, n) {
   const v = valOf(x.id), h = v !== '';
   const q = '<input class="qty fq" enterkeyhint="next" autocomplete="off" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-id="' + x.id + '" value="' + v + '" placeholder="–" aria-label="' + esc(x.name) + ' 재고량">';
-  return '<tr class="fi' + (h ? ' has' : '') + '" id="it-' + x.id + '" data-n="' + n + '"><td class="no">' + n + '</td><td class="fn" style="background:' + (WH_COLOR[x.wh] || WH_COLOR['']) + '"><span class="ft">' + esc(x.name) +
+  return '<tr class="fi' + (h ? ' has' : '') + '" id="it-' + x.id + '" data-n="' + n + '"><td class="no">' + n + '</td><td class="fn"><span class="ft">' + esc(x.name) +
     (x.unit ? ' <small>' + esc(x.unit) + '</small>' : '') + '</span></td><td class="fqc">' + q + '</td></tr>';
 }
-function legHtml() { const L = live('객실'); return whList().map(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return ''; const [a, b] = prog(l); return '<span class="wl" style="--c:' + (WH_COLOR[w.id] || WH_COLOR['']) + '"><i></i>' + esc(w.name) + ' <b>' + a + '/' + b + '</b></span>'; }).join(''); }
-function drawLeg() { const el = document.querySelector('.wlegs'); if (el) el.innerHTML = legHtml(); document.querySelectorAll('.form3 tr.fg').forEach(tr => { const nm = tr.querySelector('b').textContent; const w = whList().find(x => x.name === nm); if (!w) return; const [a, b] = prog(live('객실').filter(x => inWh(x, w.id))); tr.querySelector('span').textContent = a + ' / ' + b + (a === b ? ' ✓' : ''); }); }
+// 근무자 화면의 창고 색 (1/2 「조금 촌스럽네」): 칸을 다 칠하지 않고 제목 · 왼쪽 선 · 진행 막대에만
+const WH_ACC = { w14: '#D64B6A', b4: '#DD8420', f16: '#2B9A59', f7: '#3A6FD8', '': '#64748B' };
+const acc = id => WH_ACC[id] || WH_ACC[''];
+function legHtml() { const L = live('객실'); return whList().map(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return ''; const [a, b] = prog(l); return '<button class="wl' + (a === b ? ' ok' : '') + '" style="--c:' + acc(w.id) + '" data-jump="' + w.id + '" title="이 창고로 가기"><i></i>' + esc(w.name) + ' <b>' + a + '/' + b + '</b></button>'; }).join(''); }
+function drawLeg() { const el = document.querySelector('.wlegs'); if (el) el.innerHTML = legHtml(); document.querySelectorAll('.form3 tr.fg').forEach(tr => { const nm = tr.querySelector('b').textContent; const w = whList().find(x => x.name === nm); if (!w) return; const [a, b] = prog(live('객실').filter(x => inWh(x, w.id))); tr.querySelector('span').textContent = a + ' / ' + b + (a === b ? ' ✓' : ''); tr.querySelector('em').style.width = a / b * 100 + '%'; }); }
 function formV(m, r) {
   // 1/2 부소장 「시인성 최우선」: 창고별로 묶고 창고마다 색 띠 제목 (NO 는 양식 순서 그대로)
   // 1/2 부소장 「항목별로 나누면 더 좋을 것 같아 · 글자 두 줄 안 되게」: 첫째 칸 14층 · 둘째 칸 지하4층 · 셋째 칸 나머지(16층 · 7층). 이름은 한 줄 (fitNames)
   const L = live('객실'); let n = 0;
   const grps = whList().map(w => ({ w, l: L.filter(x => inWh(x, w.id)) })).filter(g => g.l.length).map(g => Object.assign(g, { rows: g.l.map(x => formRow(x, ++n)).join('') }));
   const cols = [grps.slice(0, 1), grps.slice(1, 2), grps.slice(2)].filter(c => c.length);
-  const grp = e => { const [a, b] = prog(e.l); return '<tr class="fg"><td colspan="3" style="background:' + (WH_COLOR[e.w.id] || WH_COLOR['']) + '"><b>' + esc(e.w.name) + '</b><span>' + a + ' / ' + b + (a === b ? ' ✓' : '') + '</span></td></tr>'; };
+  const grp = e => { const [a, b] = prog(e.l); return '<tr class="fg" id="wh-' + e.w.id + '"><td colspan="3"><i></i><b>' + esc(e.w.name) + '</b><span>' + a + ' / ' + b + (a === b ? ' ✓' : '') + '</span><div><em style="width:' + a / b * 100 + '%"></em></div></td></tr>'; };
   m.innerHTML = '<div class="stick"><div class="card head" id="head"></div><div class="wlegs">' + legHtml() + '</div></div>' +
     (!cntReady ? '<div class="notice">기록을 불러오는 중이에요…</div>' :
-    '<div class="form3"><h2 class="ftitle">' + (r ? r.y + '년 ' + r.m + '월 ' : '') + '저장품 재고조사</h2><div class="fcols">' +
-    cols.map(c => '<table class="ftab"><colgroup><col class="c1"><col><col class="c3"></colgroup><thead><tr><th>NO</th><th>품목</th><th>재고량</th></tr></thead><tbody>' + c.map(g => grp(g) + g.rows).join('') + '</tbody></table>').join('') + '</div>' +
-    '<p class="hint">· 창고별로 묶여 있어요. 품목 칸 색 = 창고. 재고량 칸을 누르고 바로 적으면 저절로 저장돼요 · 자판의 다음(Enter)을 누르면 아래 품목으로 가요.<br>· 칸을 비우면 \'안 셈\'으로 돌아가요.</p></div>') +
-    '<button class="btn ghost" data-go="wh">창고별로 세기 (예전 화면)</button><button class="btn" data-finish="1">객실 조사 다 했어요</button>';
+    '<div class="form3"><div class="fcols">' +
+    cols.map(c => '<div class="fcol">' + c.map(g => '<table class="ftab" style="--c:' + acc(g.w.id) + '"><colgroup><col class="c1"><col><col class="c3"></colgroup><tbody>' + grp(g) + g.rows + '</tbody></table>').join('') + '</div>').join('') + '</div>' +
+    '<p class="hint">칸을 누르고 바로 적으면 저절로 저장돼요. 없으면 0, 칸을 비우면 안 센 것으로 돼요.</p></div>') +
+    '<button class="btn ghost" data-go="wh">창고별로 크게 보며 세기</button><button class="btn" data-finish="1">객실 조사 다 했어요</button>';
   drawHead(); fitNames(m);
 }
 // 품목 이름이 늘 한 줄: 칸보다 길면 그 이름만 글자를 줄임
 function fitNames(root) {
-  root.querySelectorAll('.ft').forEach(s => { s.style.fontSize = s.style.whiteSpace = ''; const w = s.parentElement.clientWidth - 10, k = w / s.scrollWidth; if (w > 0 && k < 1) { const z = Math.floor(15 * k * 10) / 10; s.style.fontSize = Math.max(10, z) + 'px'; if (z < 10) s.style.whiteSpace = 'normal'; } });
+  root.querySelectorAll('.ft').forEach(s => { s.style.fontSize = s.style.whiteSpace = ''; const base = parseFloat(getComputedStyle(s).fontSize), w = s.parentElement.clientWidth - 10, k = w / s.scrollWidth; if (w > 0 && k < 1) { const z = Math.floor(base * k * 10) / 10; s.style.fontSize = Math.max(10, z) + 'px'; if (z < 10) s.style.whiteSpace = 'normal'; } });
 }
 let fitT = null; window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => fitNames(document), 120); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitNames(document));
@@ -360,6 +366,7 @@ document.addEventListener('click', e => {
   if (d.toWorker) { mode = 'worker'; lsSet('inv_mode', 'worker'); screen = 'home'; render(); window.scrollTo(0, 0); return; }
   if (d.go === 'hub') { flushAll(); BACK.up('../hub/#stock'); return; }
   if (mode === 'admin' && isAdm) { ADM.click(t, e); return; }
+  if (d.jump !== undefined) { const el = document.getElementById('wh-' + d.jump), st = document.querySelector('.stick'); if (el) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - (st ? st.getBoundingClientRect().bottom : 0) - 8, behavior: 'smooth' }); return; }
   if (d.addItem) { addDlg = { name: '', unit: UNITS[part][0], err: '' }; drawDlg(); return; }
   if (d.aiUnit) { addDlg.name = ($('#ai-name') || {}).value || ''; addDlg.unit = d.aiUnit; addDlg.err = ''; drawDlg(); return; }
   if (d.aiSave) { saveAdd(); return; }
