@@ -328,3 +328,5 @@ input.ti#new-사우나{font:600 14px var(--f-body);padding:8px 10px;border:1.5px
 @keyframes svp{50%{box-shadow:0 0 0 6px #FFE2B8}}
 .svst{font:600 13px var(--f-body);color:var(--muted)}
 .svst.need{color:#B45309}.svst.ok{color:#1E7B45}
+/* ‹ 뒤로 단추 모양: 허브와 똑같이 (1/2) */
+.top .back,.lnk[data-go=hub]{min-height:38px;padding:2px 15px 3px 11px;border:1px solid #D5DDE8;border-radius:99px;background:#fff;color:#1D3A6E;font:700 14px/1 var(--f-body);flex:0 0 auto}

@@ -5,7 +5,7 @@ import { WAREHOUSES, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js';
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2027.01.02-1';
+const APP_VER = '2027.01.02-2';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -33,6 +33,11 @@ let failed = 0, dlg = null, busy = false, newVer = '', renderLater = false, subs
 const TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 let pad = null;   // { id, v: '12', fresh } — 숫자판
 let addDlg = null;   // { name, unit, err } — 근무자 '항목 추가' 창 (11/9)
+
+// ---------- ‹ 뒤로 (1/2 소장님): 언제나 한 칸. 휴대폰 뒤로도 같은 순서 (허브 ui/back.js — 못 받으면 예전처럼)
+const BACK = window.Back || null, depthOf = () => (mode === 'admin' || screen === 'home' || (screen === 'sv' && GO) ? 0 : screen === 'count' && part === '객실' ? 2 : 1);
+const fromHub = () => !!(BACK && BACK.inn);   // 허브에서 들어왔을 때만 첫 화면에도 ‹ 뒤로 (근무자가 앱으로 바로 열면 없음)
+if (BACK) BACK.view(depthOf, () => { flushAll(); screen = depthOf() === 2 ? 'wh' : 'home'; filter = 'all'; if (screen === 'home') part = null; update(); window.scrollTo(0, 0); });
 
 // ---------- 도구
 const $ = s => document.querySelector(s);
@@ -131,7 +136,7 @@ function render() {
   if (mode === 'admin' && isAdm) { document.body.classList.add('adm'); $('#top').innerHTML = ''; ADM.render($('#main'), null); drawBands(); return; }
   document.body.classList.remove('adm');
   const r = openRound();
-  let back = '', title = '재고조사', sub = r ? r.title : '';
+  let back = fromHub() ? 'hub' : '', title = '재고조사', sub = r ? r.title : '';
   if (screen === 'wh') { back = 'home'; title = '객실 재고조사'; }
   if (screen === 'repair') { back = 'home'; title = '가구 보수 접수'; sub = name || ''; }
   if (screen === 'sv') { back = GO ? 'exit' : 'home'; title = sv === 'settle' ? '사우나 결산' : '사우나 구매신청서'; sub = name || ''; }
@@ -342,6 +347,7 @@ document.addEventListener('click', e => {
   if (d.admGo) { dlg = null; drawDlg(); mode = 'admin'; lsSet('inv_mode', null); render(); return; }
   if (d.logout) { dlg = null; drawDlg(); lsSet('inv_mode', null); mode = 'worker'; S.signOut(); return; }
   if (d.toWorker) { mode = 'worker'; lsSet('inv_mode', 'worker'); screen = 'home'; render(); window.scrollTo(0, 0); return; }
+  if (d.go === 'hub') { flushAll(); BACK.up('../hub/#stock'); return; }
   if (mode === 'admin' && isAdm) { ADM.click(t, e); return; }
   if (d.pad) { openPad(d.pad); return; }
   if (d.pk !== undefined) { padKey(d.pk); return; }
@@ -360,7 +366,7 @@ document.addEventListener('click', e => {
   if (d.go === 'exit') {   // 12/14 ?go= 로 열었을 때 ‹ 뒤로 = 근무자 앱(겹친 화면 닫기) · 허브로
     flushAll();
     if (window.parent !== window) { try { parent.postMessage('cs-close', location.origin); return; } catch (er) {} }
-    if (history.length > 1) history.back(); else location.href = '../hub/';
+    if (BACK) BACK.up('../hub/#cs'); else if (history.length > 1) history.back(); else location.href = '../hub/';
     return;
   }
   if (screen === 'sv' && !d.go) { ADM.click(t, e); return; }
@@ -437,7 +443,7 @@ const REP = setupRepairs({
   who: () => (ADMINS.filter(a => user && a.uid === user.uid)[0] || {}).label || '',
   redraw: () => { if (typing()) { renderLater = true; return; } const y = window.scrollY; render(); window.scrollTo(0, y); }
 });
-const ADM = setupAdmin({
+const ADM = setupAdmin({ fromHub,
   S, esc, toast, report, seoulDate, latest, sortItems, WAREHOUSES,
   items: () => items, rounds: () => rounds, user: () => user, canEdit: () => !!(user && isAdm),
   who: () => (ADMINS.filter(a => user && a.uid === user.uid)[0] || {}).label || '',
