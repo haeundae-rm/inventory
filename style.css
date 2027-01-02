@@ -374,6 +374,6 @@ body:not(.adm) .pm{height:52px;flex-basis:52px;border-radius:12px;background:#E6
 .fpc{display:flex;gap:3mm;align-items:flex-start}.paper.fp .fpc table{flex:1;width:0;border-collapse:collapse;table-layout:fixed}
 .paper.fp td{height:var(--rh);padding:0 1mm;border:.2mm solid #B8C2D0;font-size:9.5pt;line-height:1.05;overflow:hidden;white-space:nowrap}
 .paper.fp tr.g td{background:color-mix(in srgb,var(--c) 16%,#fff);border-left:1.4mm solid var(--c);font-weight:800;font-size:10pt;padding-left:2mm}
-.paper.fp td.k{text-align:center;color:#64748B;font-size:8pt;padding:0}.paper.fp td.m{font-weight:600}.paper.fp td.m.s{font-size:7.6pt;letter-spacing:-.3px}.paper.fp td.q{text-align:center;font:800 11pt var(--f-num)}.paper.fp td.u{text-align:center;color:#475569;font-size:8pt;padding:0}
+.paper.fp td.k{text-align:center;color:#64748B;font-size:8pt;padding:0}.paper.fp td.m{font-weight:600}.paper.fp td.q{text-align:center;font:800 11pt var(--f-num)}.paper.fp td.u{text-align:center;color:#475569;font-size:8pt;padding:0}
 .fps{display:flex;gap:10mm;margin-top:3mm;padding:2.4mm 3mm;border:.2mm solid #B8C2D0;font-size:10pt}
 @media print{body.printing{background:#fff!important}}
