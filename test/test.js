@@ -471,6 +471,12 @@ const text = p => p.evaluate(() => document.body.innerText);
   await shot(adm, 'a12_items_worker_added');
 
   console.log('8. 마감 → 근무자 저장 막힘(빨간 띠) → 다음 달 전월이월');
+  { const emb = await adm.ctx.newPage(); await emb.goto('https://inv.test/?embed=settle'); await waitFor(emb, () => document.querySelector('[data-close-round]:not([disabled])'), null, 8000); // 1/2 끼운 화면에서 마감 · 풀기
+    const b = emb.locator('[data-close-round]'); ok(/^\d+월 마감$/.test(await b.textContent()), '끼운 결산: 마감 단추 ' + await b.textContent());
+    await b.click(); ok(/한 번 더 누르기/.test(await b.textContent()), '한 번 더 물어봄'); await b.click();
+    ok(await waitFor(emb, () => document.querySelector('[data-next-round]') && document.querySelectorAll('input[data-k=carry]:disabled').length === 34, null, 5000), '마감 → 잠김 · ' + await emb.locator('.svclose').innerText());
+    await emb.screenshot({ path: path.join(OUT, 'emb_closed.png') });
+    await emb.click('[data-reopen]'); ok(await waitFor(emb, () => document.querySelector('[data-close-round]') && !document.querySelectorAll('input[data-k=carry]:disabled').length, null, 5000), '마감 풀기 → 다시 진행'); await emb.close(); await sleep(400); }
   await adm.click('[data-tab=prog]'); await sleep(200);
   await adm.click('[data-close-round]'); await adm.click('[data-close-round]');
   ok(await waitFor(adm, () => /· 마감/.test(document.body.innerText)), '조사 마감');

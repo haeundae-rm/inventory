@@ -85,6 +85,7 @@ export function setupAdmin(ctx) {
       let e = '<header class="ahd"><div class="ahd-row"><h1>' + (EMBED === 'settle' ? '사우나 결산' : '사우나 구매신청서') + '</h1>' +
         (rs.length ? '<select class="rsel" data-k="round" aria-label="회차">' + rs.map(x => '<option value="' + x.id + '"' + (r && x.id === r.id ? ' selected' : '') + '>' + esc(x.title) + ' · ' + x.status + '</option>').join('') + '</select>' : '') + '</div></header>';
       if (!items().length || !r) e += '<div class="band err"><b>' + (!items().length ? '재고조사 품목이 아직 없어요.' : '재고조사 회차가 없어요.') + '</b> 재고조사 앱 관리자 화면에서 먼저 열어 주세요.<a class="btn" href="./" target="_blank">재고조사 앱 열기</a></div>';
+      if (r) e += svClose(r);
       e += '<div class="pane">' + (EMBED === 'settle' ? settle(r) : buy(r)) + '</div>';
       main.innerHTML = e; svPaint(); return;
     }
@@ -129,6 +130,22 @@ export function setupAdmin(ctx) {
     return h;
   }
 
+  // ---------- 수불서 앱 안에서도 마감 (2027-01-02 부소장 「마감 버튼이 없는데」): 회차(달) 마감 → 다음 달 새로 만들기. 소장 · 부소장만
+  const nextOf = r => (r.m === 12 ? { y: r.y + 1, m: 1 } : { y: r.y, m: r.m + 1 });
+  function svClose(r) {
+    if (!canEdit()) return '';
+    if (r.status === '진행') return '<div class="tools svclose"><button class="btn" data-close-round="1"' + (cntReady ? '' : ' disabled') + '>' + r.m + '월 마감</button><span class="s">객실 · 사무실 · 사우나 재고조사가 함께 마감돼요. 근무자는 더 못 고치고, 이번 재고가 다음 달 전월이월이 돼요.</span></div>';
+    const n = nextOf(r), last = rounds()[0], canNew = last && last.id === r.id;
+    return '<div class="tools svclose"><span class="pill ok">' + r.m + '월 마감됨</span>' + (canNew ? '<button class="btn" data-next-round="1">＋ ' + n.m + '월 새로 만들기</button>' : '') + '<button class="btn ghost" data-reopen="1">마감 풀기</button></div>';
+  }
+  function openRoundDoc(y, m) {
+    const id = y + '-' + String(m).padStart(2, '0');
+    if (rounds().some(x => x.id === id)) { toast('이미 있는 회차예요'); return false; }
+    if (rounds().some(x => x.status === '진행')) { toast('진행 중인 회차를 먼저 마감해 주세요'); return false; }
+    sel = want = id; newRound = null;
+    w(S.set('inv_rounds/' + id, { title: y + '년 ' + m + '월 월말 재고조사', y, m, day: id + '-' + String(lastDay(y, m)).padStart(2, '0'), status: '진행', createdAt: S.SERVER_TIME, by: ctx.who() }), '회차를 열었어요 — 근무자 휴대폰에 나와요');
+    return true;
+  }
   // ---------- 사우나 결산
   function settleRows(r) {
     return live('사우나').map((x, i) => { const c = carryOf(r, x.id), b = inbOf(r, x.id), q = qty(r, x.id);
@@ -363,14 +380,12 @@ export function setupAdmin(ctx) {
     }
     if (d.openRound) {
       const nr = newRound || {}; const y = +(nr.y || document.querySelector('[data-k=ny]').value), m = +(nr.m || document.querySelector('[data-k=nm]').value);
-      const id = y + '-' + String(m).padStart(2, '0');
-      if (rounds().some(x => x.id === id)) { toast('이미 있는 회차예요'); return; }
-      if (rounds().some(x => x.status === '진행')) { toast('진행 중인 회차를 먼저 마감해 주세요'); return; }
-      sel = want = id; newRound = null;
-      w(S.set('inv_rounds/' + id, { title: y + '년 ' + m + '월 월말 재고조사', y, m, day: id + '-' + String(lastDay(y, m)).padStart(2, '0'), status: '진행', createdAt: S.SERVER_TIME, by: ctx.who() }), '회차를 열었어요 — 근무자 휴대폰에 나와요');
+      if (!openRoundDoc(y, m)) return;
       tab = 'prog'; ctx.redraw(); return;
     }
+    if (d.nextRound && r) { const n = nextOf(r); if (openRoundDoc(n.y, n.m)) ctx.redraw(); return; }
     if (d.closeRound && r) {
+      if (!cntReady) { toast('조사 숫자를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); return; }   // 덜 읽은 채 마감하면 이월이 빠짐
       const all = items().filter(x => x.use !== false), left = all.filter(x => qty(r, x.id) === undefined).length;
       if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = left ? '안 센 품목 ' + left + '개 — 그래도 마감 (한 번 더 누르기)' : '정말 마감할까요? (한 번 더 누르기)'; t.classList.add('red'); return; }
       const final = {}; Object.keys(cnt).forEach(k => { if (cnt[k].qty !== null && cnt[k].qty !== undefined) final[k] = cnt[k].qty; });

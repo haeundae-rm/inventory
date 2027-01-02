@@ -144,6 +144,7 @@ details .left{font-size:14px;line-height:1.8;color:var(--ink)}
 .note{background:#FFF8E1;border:1px solid #F0D98C;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.7;color:#5A4500}
 .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .pane>.tools{margin-top:0}
+.svclose{margin:10px 0 0;padding:0 var(--svpad,0)}.svclose .s{flex:1 1 260px;margin:0}
 .tools .btn{width:auto;min-height:46px;font-size:15px;padding:0 18px}
 .tools input[type=date],.tools select{font:600 15px var(--f-body);padding:8px;border:1.5px solid var(--line);border-radius:8px}
 .scroll{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
