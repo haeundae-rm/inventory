@@ -5,7 +5,7 @@ import { WAREHOUSES, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js';
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2027.01.02-2';
+const APP_VER = '2027.01.02-3';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -37,6 +37,7 @@ let addDlg = null;   // { name, unit, err } — 근무자 '항목 추가' 창 (1
 // ---------- ‹ 뒤로 (1/2 소장님): 언제나 한 칸. 휴대폰 뒤로도 같은 순서 (허브 ui/back.js — 못 받으면 예전처럼)
 const BACK = window.Back || null, depthOf = () => (mode === 'admin' || screen === 'home' || (screen === 'sv' && GO) ? 0 : screen === 'count' && part === '객실' ? 2 : 1);
 const fromHub = () => !!(BACK && BACK.inn);   // 허브에서 들어왔을 때만 첫 화면에도 ‹ 뒤로 (근무자가 앱으로 바로 열면 없음)
+if (BACK) BACK.before = () => flushAll();   // 🏠 첫 화면으로 갈 때도 치던 숫자부터 저장
 if (BACK) BACK.view(depthOf, () => { flushAll(); screen = depthOf() === 2 ? 'wh' : 'home'; filter = 'all'; if (screen === 'home') part = null; update(); window.scrollTo(0, 0); });
 
 // ---------- 도구
