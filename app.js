@@ -5,7 +5,7 @@ import { WAREHOUSES, WH_COLOR, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2027.01.02-7';
+const APP_VER = '2027.01.02-8';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -29,9 +29,8 @@ function savePos() { if (GO) return; lsSet('inv_pos', part ? JSON.stringify({ pa
 let cnt = {}, cntSub = null, cntKey = '', cntReady = false;   // 근무자: 이 회차·구분 기록 { 품목ID: { qty, pending, at, by } }
 const drafts = {}, timers = {};                              // 누르는 중인 숫자 (0.7초 뒤 저장)
 let failed = 0, dlg = null, busy = false, newVer = '', renderLater = false, subs = [];
-// 휴대폰(손가락) = 숫자를 누르면 큰 숫자판이 뜸 (직접 입력, 11/9). PC(마우스) = 칸에 바로 타자
-const TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-let pad = null;   // { id, v: '12', fresh } — 숫자판
+// 휴대폰도 PC 처럼 칸에 바로 적음 (1/2 부소장 「숫자판 안 뜨게 바로 입력」 — 앱 숫자판(11/9) 없앰, 휴대폰 자체 숫자 자판만 나옴)
+
 let addDlg = null;   // { name, unit, err } — 근무자 '항목 추가' 창 (11/9)
 
 // ---------- ‹ 뒤로 (1/2 소장님): 언제나 한 칸. 휴대폰 뒤로도 같은 순서 (허브 ui/back.js — 못 받으면 예전처럼)
@@ -91,9 +90,12 @@ function watchCounts() {
   cntKey = key; cnt = {}; cntReady = false;
   if (!key) return;
   cntSub = S.listenQuery('inv_counts', [['round', '==', r.id], ['part', '==', part]], docs => {
+    const old = cnt, sig = c => c ? c.qty + '|' + !!c.pending + '|' + c.t : '', ch = new Set();
     cnt = latest(docs); cntReady = true;
-    Object.keys(drafts).forEach(k => { if (!timers[k] && cnt[k] && cnt[k].qty === drafts[k]) delete drafts[k]; });
-    update();
+    Object.keys(drafts).forEach(k => { if (!timers[k] && cnt[k] && cnt[k].qty === drafts[k]) { delete drafts[k]; ch.add(k); } });
+    Object.keys(cnt).concat(Object.keys(old)).forEach(k => { if (sig(cnt[k]) !== sig(old[k])) ch.add(k); });
+    const t = typing(); update();
+    if (t && (screen === 'form' || screen === 'count')) ch.forEach(drawItem);   // 계속 이어서 적는 중에도 바뀐 줄은 바로 (초록 · ✓ 저장됨)
   }, e => report('기록 읽기', (e && e.code || '') + ' ' + (e && e.message || e)));
 }
 
@@ -117,7 +119,16 @@ function setDraft(id, q) {
   timers[id] = setTimeout(() => saveQty(id), 700);
   drawItem(id); drawHead();
 }
-function flushAll() { Object.keys(timers).forEach(k => { clearTimeout(timers[k]); saveQty(k); }); }
+// 칸에 적힌 숫자를 저장 쪽으로 (비우면 → 안 셈). 지금 값과 같으면 아무것도 안 함
+function commitQty(i) { const v = i.value.replace(/[^0-9]/g, ''), id = i.dataset.id; if (String(valOf(id)) === (v === '' ? '' : String(+v))) return; setDraft(id, v === '' ? null : +v); }
+// 적는 중에도 잠깐 멈추면 저장 (다음 칸을 안 누르고 휴대폰이 꺼져도 남게)
+let typeT = null;
+document.addEventListener('input', e => { const i = e.target; if (mode === 'admin' || !i.matches || !i.matches('input.qty')) return; clearTimeout(typeT); typeT = setTimeout(() => { if (i.isConnected) commitQty(i); }, 1500); });
+// 칸을 누르면 있던 숫자가 골라져서 바로 덮어쓸 수 있음
+document.addEventListener('focusin', e => { const i = e.target; if (i.matches && i.matches('input.qty')) setTimeout(() => { try { i.select(); } catch (x) {} }, 0); });
+function flushAll() {
+  const a = document.activeElement; if (mode !== 'admin' && a && a.matches && a.matches('input.qty')) commitQty(a);
+  Object.keys(timers).forEach(k => { clearTimeout(timers[k]); saveQty(k); }); }
 window.addEventListener('pagehide', flushAll);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
 
@@ -172,7 +183,7 @@ function homeV(m, r) {
     (!r ? '' : '<button class="big" data-part="객실"><span class="t">객실 재고조사</span><span class="d">하우스맨(키퍼) · 창고 ' + WAREHOUSES.length + '곳 · ' + nR + '개 품목</span></button>' +
     '<button class="big" data-part="사우나"><span class="t">사우나 재고조사</span><span class="d">사우나 근무자 · ' + nS + '개 품목</span></button>' +   // 12/11 다시 살림 (근무자 입력)
     (nO ? '<button class="big" data-part="사무실"><span class="t">사무실 재고조사</span><span class="d">사무실 · ' + nO + '개 품목</span></button>' : '') + repair +
-    '<p class="hint">· 숫자 칸을 누르면 숫자판이 떠서 직접 입력할 수 있어요.<br>· 숫자를 넣으면 바로 휴대폰에 저장돼요.<br>· 인터넷이 끊겨도 괜찮아요. 연결되면 자동으로 보내요.</p>' + adminLink());
+    '<p class="hint">· 숫자 칸을 누르고 바로 적으면 돼요.<br>· 숫자를 넣으면 바로 휴대폰에 저장돼요.<br>· 인터넷이 끊겨도 괜찮아요. 연결되면 자동으로 보내요.</p>' + adminLink());
 }
 function prog(list) { return [list.filter(x => has(x.id)).length, list.length]; }
 function has(id) { const v = valOf(id); return v !== ''; }
@@ -190,8 +201,7 @@ function whV(m) {
 //   NO · 품목 · 재고량 3단 표 (휴대폰은 1단), 품목 칸 색 = 창고. 창고별로 세기(예전 화면)는 아래 버튼으로
 function formRow(x, n) {
   const v = valOf(x.id), h = v !== '';
-  const q = TOUCH ? '<button class="qty fq' + (h ? '' : ' empty') + '" data-pad="' + x.id + '" aria-label="' + esc(x.name) + ' 재고량">' + (h ? v : '–') + '</button>'
-    : '<input class="qty fq" inputmode="numeric" pattern="[0-9]*" data-id="' + x.id + '" value="' + v + '" placeholder="–" aria-label="' + esc(x.name) + ' 재고량">';
+  const q = '<input class="qty fq" enterkeyhint="next" autocomplete="off" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-id="' + x.id + '" value="' + v + '" placeholder="–" aria-label="' + esc(x.name) + ' 재고량">';
   return '<tr class="fi' + (h ? ' has' : '') + '" id="it-' + x.id + '" data-n="' + n + '"><td class="no">' + n + '</td><td class="fn" style="background:' + (WH_COLOR[x.wh] || WH_COLOR['']) + '"><span class="ft">' + esc(x.name) +
     (x.unit ? ' <small>' + esc(x.unit) + '</small>' : '') + '</span></td><td class="fqc">' + q + '</td></tr>';
 }
@@ -208,7 +218,7 @@ function formV(m, r) {
     (!cntReady ? '<div class="notice">기록을 불러오는 중이에요…</div>' :
     '<div class="form3"><h2 class="ftitle">' + (r ? r.y + '년 ' + r.m + '월 ' : '') + '저장품 재고조사</h2><div class="fcols">' +
     cols.map(c => '<table class="ftab"><colgroup><col class="c1"><col><col class="c3"></colgroup><thead><tr><th>NO</th><th>품목</th><th>재고량</th></tr></thead><tbody>' + c.map(g => grp(g) + g.rows).join('') + '</tbody></table>').join('') + '</div>' +
-    '<p class="hint">· 창고별로 묶여 있어요. 품목 칸 색 = 창고. 재고량 칸을 누르면 ' + (TOUCH ? '숫자판이 떠요 · \'확인 · 다음\'으로 다음 품목' : '바로 적을 수 있어요 · Enter 로 다음 품목') + '.<br>· 칸을 비우면 \'안 셈\'으로 돌아가요.</p></div>') +
+    '<p class="hint">· 창고별로 묶여 있어요. 품목 칸 색 = 창고. 재고량 칸을 누르고 바로 적으면 저절로 저장돼요 · 자판의 다음(Enter)을 누르면 아래 품목으로 가요.<br>· 칸을 비우면 \'안 셈\'으로 돌아가요.</p></div>') +
     '<button class="btn ghost" data-go="wh">창고별로 세기 (예전 화면)</button><button class="btn" data-finish="1">객실 조사 다 했어요</button>';
   drawHead(); fitNames(m);
 }
@@ -249,8 +259,7 @@ function itemV(x) {
   return '<div class="item ' + (h ? 'has' : '') + '" id="it-' + x.id + '"><div class="nm">' + esc(x.name) + '</div>' +
     (part !== '객실' && x.memo ? '<div class="memo">' + esc(x.memo) + '</div>' : '') +
     '<div class="ctl"><button class="pm" data-d="-1" data-id="' + x.id + '" aria-label="하나 빼기">−</button>' +
-    (TOUCH ? '<button class="qty' + (h ? '' : ' empty') + '" data-pad="' + x.id + '" aria-label="' + esc(x.name) + ' 수량 직접 입력">' + (h ? v : '–') + '</button>'
-      : '<input class="qty" inputmode="numeric" pattern="[0-9]*" data-id="' + x.id + '" value="' + v + '" placeholder="–" aria-label="' + esc(x.name) + ' 수량">') +
+    ('<input class="qty" enterkeyhint="next" autocomplete="off" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-id="' + x.id + '" value="' + v + '" placeholder="–" aria-label="' + esc(x.name) + ' 수량">') +
     '<button class="pm" data-d="1" data-id="' + x.id + '" aria-label="하나 더하기">＋</button><span class="u">' + esc(x.unit || '') + '</span></div>' +
     '<div class="state">' + itemState(x.id) + '</div></div>';
 }
@@ -285,39 +294,6 @@ function drawBands() {
 // =====================================================================
 // 관리자 로그인 창
 // =====================================================================
-// ---------- 숫자판 (휴대폰에서 숫자 칸을 누르면)
-function openPad(id) {
-  const v = valOf(id);
-  pad = { id, v: v === '' ? '' : String(v), fresh: true };
-  const el = document.getElementById('it-' + id); if (el) el.scrollIntoView({ block: 'center' });
-  drawDlg();
-}
-function padKey(k) {
-  if (!pad) return;
-  if (k === 'bs') pad.v = pad.fresh ? '' : pad.v.slice(0, -1);
-  else if (k === 'clr') pad.v = '';
-  else { const n = (pad.fresh ? '' : pad.v) + k; pad.v = String(Math.min(100000, +n)); }
-  pad.fresh = false; drawDlg();
-}
-function padDone(next) {
-  const id = pad.id, v = pad.v, had = valOf(id) !== '';
-  if (v === '') { if (had) setDraft(id, null); }   // 비우고 확인 → 안 셈
-  else setDraft(id, +v);
-  pad = null;
-  if (next) { const L = [...document.querySelectorAll('.item, .fi')].map(e => e.id.slice(3)); const k = L.indexOf(id); if (L[k + 1]) { openPad(L[k + 1]); return; } toast('마지막 품목이에요'); }
-  drawDlg();
-}
-function drawPad(el) {
-  const x = items.filter(i => i.id === pad.id)[0] || { name: '', unit: '' };
-  const L = [...document.querySelectorAll('.item, .fi')]; const last = L.length && L[L.length - 1].id === 'it-' + pad.id;
-  const key = (k, t, c) => '<button class="pk' + (c ? ' ' + c : '') + '" data-pk="' + k + '">' + t + '</button>';
-  el.className = 'on';
-  el.innerHTML = '<div class="dlg pad"><div class="pad-nm">' + esc(x.name) + '</div>' +
-    '<div class="pad-v' + (pad.v === '' ? ' empty' : '') + '"><span class="num">' + (pad.v === '' ? '–' : pad.v) + '</span> <small>' + esc(x.unit || '') + '</small></div>' +
-    '<div class="pad-keys">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => key(n, n)).join('') + key('clr', '지움', 'sm') + key(0, 0) + key('bs', '⌫', 'sm') + '</div>' +
-    '<div class="pad-go"><button class="btn ghost" data-pad-ok="1">확인</button>' + (last ? '' : '<button class="btn" data-pad-next="1">확인 · 다음 ▶</button>') + '</div>' +
-    '<button class="pad-x" data-pad-x="1">닫기</button></div>';
-}
 // ---------- 근무자 '항목 추가' (11/9) — 지금 보는 조사(객실은 지금 창고)에 품목 하나 추가. 고치기·지우기는 관리자만
 const UNITS = { 객실: ['개', '장', '박스', '롤'], 사우나: ['EA', 'BOX', 'PKG', '개'], 사무실: ['개', '박스', '권', '자루'] };
 function drawAdd(el) {
@@ -345,7 +321,6 @@ function saveAdd() {
 }
 function drawDlg() {
   const el = $('#sheet');
-  if (pad) { drawPad(el); return; }
   if (addDlg) { drawAdd(el); return; }
   if (!dlg) { el.innerHTML = ''; el.className = ''; return; }
   el.className = 'on';
@@ -372,7 +347,7 @@ function login() {
 // 누르기
 // =====================================================================
 document.addEventListener('click', e => {
-  const t = e.target.closest('button'); if (!t) { if (e.target.id === 'sheet') { dlg = null; pad = null; addDlg = null; drawDlg(); } return; }
+  const t = e.target.closest('button'); if (!t) { if (e.target.id === 'sheet') { dlg = null; addDlg = null; drawDlg(); } return; }
   const d = t.dataset;
   if (d.reload) { location.reload(); return; }
   if (d.xFailed) { failed = 0; drawBands(); return; }
@@ -385,11 +360,6 @@ document.addEventListener('click', e => {
   if (d.toWorker) { mode = 'worker'; lsSet('inv_mode', 'worker'); screen = 'home'; render(); window.scrollTo(0, 0); return; }
   if (d.go === 'hub') { flushAll(); BACK.up('../hub/#stock'); return; }
   if (mode === 'admin' && isAdm) { ADM.click(t, e); return; }
-  if (d.pad) { openPad(d.pad); return; }
-  if (d.pk !== undefined) { padKey(d.pk); return; }
-  if (d.padOk) { padDone(false); return; }
-  if (d.padNext) { padDone(true); return; }
-  if (d.padX) { pad = null; drawDlg(); return; }
   if (d.addItem) { addDlg = { name: '', unit: UNITS[part][0], err: '' }; drawDlg(); return; }
   if (d.aiUnit) { addDlg.name = ($('#ai-name') || {}).value || ''; addDlg.unit = d.aiUnit; addDlg.err = ''; drawDlg(); return; }
   if (d.aiSave) { saveAdd(); return; }
@@ -441,16 +411,14 @@ document.addEventListener('change', e => {
   if (screen === 'repair' && REP.workerChange(i)) return;
   if (screen === 'sv') { ADM.change(i, e); return; }
   if (i.matches('input.qty')) {
-    const v = i.value.replace(/[^0-9]/g, '');
-    setDraft(i.dataset.id, v === '' ? null : +v);   // 칸을 비우면 → 안 셈
+    commitQty(i);
   }
   if (i.id === 'nm') { name = i.value.trim().slice(0, 20); lsSet('inv_name', name); }
 });
 document.addEventListener('keydown', e => {
-  if (pad) { if (/^[0-9]$/.test(e.key)) padKey(e.key); else if (e.key === 'Backspace') padKey('bs'); else if (e.key === 'Enter') padDone(true); else if (e.key === 'Escape') { pad = null; drawDlg(); } e.preventDefault(); return; }
   if (e.key === 'Enter' && e.target.matches('input.qty')) {
     e.preventDefault(); const ins = [...document.querySelectorAll('input.qty')]; const k = ins.indexOf(e.target);
-    e.target.blur(); if (ins[k + 1]) ins[k + 1].focus();
+    if (ins[k + 1]) ins[k + 1].focus(); else { e.target.blur(); toast('마지막 품목이에요'); }   // 바로 옮겨야 휴대폰 자판이 안 내려감
   }
   if (e.key === 'Enter' && e.target.id === 'pw') login();
   if (e.key === 'Enter' && e.target.id === 'ai-name') { e.preventDefault(); saveAdd(); }
