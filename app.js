@@ -5,7 +5,7 @@ import { WAREHOUSES, WH_COLOR, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2027.01.02-9';
+const APP_VER = '2027.01.02-10';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -206,7 +206,7 @@ function formRow(x, n) {
   const v = valOf(x.id), h = v !== '';
   const q = '<input class="qty fq" enterkeyhint="next" autocomplete="off" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-id="' + x.id + '" value="' + v + '" placeholder="–" aria-label="' + esc(x.name) + ' 재고량">';
   return '<tr class="fi' + (h ? ' has' : '') + '" id="it-' + x.id + '" data-n="' + n + '"><td class="no">' + n + '</td><td class="fn"><span class="ft">' + esc(x.name) +
-    (x.unit ? ' <small>' + esc(x.unit) + '</small>' : '') + '</span></td><td class="fqc">' + q + '</td></tr>';
+    '</span></td><td class="fqc"><div>' + q + '<span class="fu">' + esc(x.unit || '') + '</span></div></td></tr>';   // 1/2 부소장: 단위는 수량 옆에 (28 EA)
 }
 // 근무자 화면의 창고 색 (1/2 「조금 촌스럽네」): 칸을 다 칠하지 않고 제목 · 왼쪽 선 · 진행 막대에만
 const WH_ACC = { w14: '#D64B6A', b4: '#DD8420', f16: '#2B9A59', f7: '#3A6FD8', '': '#64748B' };
