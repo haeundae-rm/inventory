@@ -1,11 +1,11 @@
 // 재고조사 앱 (Firebase) — 근무자(하우스맨 · 사우나 근무자) 휴대폰 화면 + 관리자 로그인 · 공통 도구
 // 2026-11-07 첫 버전. 데이터 읽기·쓰기는 store.js 한 곳, 관리자 화면은 admin.js 한 모듈 (나중에 '객실 통합 관리' 메뉴로 옮기기 쉽게)
 import * as S from './store.js';
-import { WAREHOUSES, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js';
+import { WAREHOUSES, WH_COLOR, SAUNA_GROUPS, SAUNA_GROUPS_SSO } from './items.js';
 import { setupAdmin } from './admin.js';
 import { setupRepairs } from './repairs.js';
 
-const APP_VER = '2027.01.02-4';
+const APP_VER = '2027.01.02-5';
 const PARTS = ['객실', '사우나', '사무실'];
 // 관리자 = 보안 규칙 isAdmin 과 같은 목록 (UID 는 공개돼도 되는 값)
 const ADMINS = [
@@ -24,7 +24,7 @@ let items = [], itemsReady = false, rounds = [], roundsReady = false;
 let name = lsGet('inv_name') || '', part = null, wh = null, screen = 'home', filter = 'all', sv = null;   // sv: 사우나 근무자 결산 'settle' · 구매신청서 'buy' (12/10)
 // 앱을 다시 열어도 보던 곳(구분·창고)으로 돌아감 (휴대폰이 잠기거나 새로 고침돼도)
 if (GO) { screen = 'sv'; sv = GO; }
-else try { const p = JSON.parse(lsGet('inv_pos') || 'null'); if (p && name && PARTS.indexOf(p.part) >= 0) { part = p.part; wh = p.wh === undefined ? null : p.wh; screen = p.screen === 'count' || p.screen === 'wh' ? p.screen : 'home'; } } catch (e) {}
+else try { const p = JSON.parse(lsGet('inv_pos') || 'null'); if (p && name && PARTS.indexOf(p.part) >= 0) { part = p.part; wh = p.wh === undefined ? null : p.wh; screen = p.screen === 'count' || p.screen === 'wh' || p.screen === 'form' ? p.screen : 'home'; } } catch (e) {}
 function savePos() { if (GO) return; lsSet('inv_pos', part ? JSON.stringify({ part, wh, screen }) : null); }
 let cnt = {}, cntSub = null, cntKey = '', cntReady = false;   // 근무자: 이 회차·구분 기록 { 품목ID: { qty, pending, at, by } }
 const drafts = {}, timers = {};                              // 누르는 중인 숫자 (0.7초 뒤 저장)
@@ -35,10 +35,10 @@ let pad = null;   // { id, v: '12', fresh } — 숫자판
 let addDlg = null;   // { name, unit, err } — 근무자 '항목 추가' 창 (11/9)
 
 // ---------- ‹ 뒤로 (1/2 소장님): 언제나 한 칸. 휴대폰 뒤로도 같은 순서 (허브 ui/back.js — 못 받으면 예전처럼)
-const BACK = window.Back || null, depthOf = () => (mode === 'admin' || screen === 'home' || (screen === 'sv' && GO) ? 0 : screen === 'count' && part === '객실' ? 2 : 1);
+const BACK = window.Back || null, depthOf = () => (mode === 'admin' || screen === 'home' || (screen === 'sv' && GO) ? 0 : screen === 'count' && part === '객실' ? 3 : screen === 'wh' ? 2 : 1);
 const fromHub = () => !!(BACK && BACK.inn);   // 허브에서 들어왔을 때만 첫 화면에도 ‹ 뒤로 (근무자가 앱으로 바로 열면 없음)
 if (BACK) BACK.before = () => flushAll();   // 🏠 첫 화면으로 갈 때도 치던 숫자부터 저장
-if (BACK) BACK.view(depthOf, () => { flushAll(); screen = depthOf() === 2 ? 'wh' : 'home'; filter = 'all'; if (screen === 'home') part = null; update(); window.scrollTo(0, 0); });
+if (BACK) BACK.view(depthOf, () => { flushAll(); const dp = depthOf(); screen = dp === 3 ? 'wh' : dp === 2 ? 'form' : 'home'; filter = 'all'; if (screen === 'home') part = null; update(); window.scrollTo(0, 0); });
 
 // ---------- 도구
 const $ = s => document.querySelector(s);
@@ -138,7 +138,8 @@ function render() {
   document.body.classList.remove('adm');
   const r = openRound();
   let back = fromHub() ? 'hub' : '', title = '재고조사', sub = r ? r.title : '';
-  if (screen === 'wh') { back = 'home'; title = '객실 재고조사'; }
+  if (screen === 'wh') { back = 'form'; title = '객실 · 창고별로 세기'; }
+  if (screen === 'form') { back = 'home'; title = '객실 재고조사'; sub = (name || '') + (r ? ' · ' + r.title : ''); }
   if (screen === 'repair') { back = 'home'; title = '가구 보수 접수'; sub = name || ''; }
   if (screen === 'sv') { back = GO ? 'exit' : 'home'; title = sv === 'settle' ? '사우나 결산' : '사우나 구매신청서'; sub = name || ''; }
   if (screen === 'count') { back = part === '객실' ? 'wh' : 'home'; title = part === '객실' ? whName(wh) : part + ' 재고조사'; sub = (name || '') + (r ? ' · ' + r.title : ''); }
@@ -154,6 +155,7 @@ function render() {
   if (!r) { screen = 'home'; return homeV(m, null); }
   if (screen === 'home' || !part) return homeV(m, r);
   if (screen === 'wh') return whV(m);
+  if (screen === 'form') return formV(m, r);
   if (screen === 'done') return doneV(m);
   countV(m);
 }
@@ -184,7 +186,30 @@ function whV(m) {
       return '<button class="big wh" data-wh="' + w.id + '"><span class="row"><span class="t">' + esc(w.name) + '</span><span class="pill ' + (a === b ? 'ok' : '') + '">' + (a === b ? '완료' : a + ' / ' + b) + '</span></span>' + bar(a, b) + '</button>'; }).join('') +
     '<button class="btn" data-finish="1">객실 조사 다 했어요</button>';
 }
-function curList() { return part === '객실' ? live('객실').filter(x => inWh(x, wh)) : live(part); }
+// ---------- 📋 객실 재고조사 = 예전 '저장품 재고조사' 양식 그대로 (1/2 부소장: 한눈에 보이게 · 양식에 바로 적기)
+//   NO · 품목 · 재고량 3단 표 (휴대폰은 1단), 품목 칸 색 = 창고. 창고별로 세기(예전 화면)는 아래 버튼으로
+function formRow(x, n) {
+  const v = valOf(x.id), h = v !== '';
+  const q = TOUCH ? '<button class="qty fq' + (h ? '' : ' empty') + '" data-pad="' + x.id + '" aria-label="' + esc(x.name) + ' 재고량">' + (h ? v : '–') + '</button>'
+    : '<input class="qty fq" inputmode="numeric" pattern="[0-9]*" data-id="' + x.id + '" value="' + v + '" placeholder="–" aria-label="' + esc(x.name) + ' 재고량">';
+  return '<tr class="fi' + (h ? ' has' : '') + '" id="it-' + x.id + '" data-n="' + n + '"><td class="no">' + n + '</td><td class="fn" style="background:' + (WH_COLOR[x.wh] || WH_COLOR['']) + '">' + esc(x.name) +
+    (x.unit ? ' <small>' + esc(x.unit) + '</small>' : '') + '</td><td class="fqc">' + q + '</td></tr>';
+}
+function drawLeg() { const el = document.querySelector('.wlegs'); if (!el) return; const L = live('객실'); el.innerHTML = whList().map(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return ''; const [a, b] = prog(l); return '<span class="wl" style="--c:' + (WH_COLOR[w.id] || WH_COLOR['']) + '"><i></i>' + esc(w.name) + ' <b>' + a + '/' + b + '</b></span>'; }).join(''); }
+function formV(m, r) {
+  const L = live('객실'), per = Math.ceil(L.length / 3) || 1;
+  const cols = [0, 1, 2].map(c => L.slice(c * per, (c + 1) * per)).filter(c => c.length);
+  const leg = whList().map(w => { const l = L.filter(x => inWh(x, w.id)); if (!l.length) return ''; const [a, b] = prog(l);
+    return '<span class="wl" style="--c:' + (WH_COLOR[w.id] || WH_COLOR['']) + '"><i></i>' + esc(w.name) + ' <b>' + a + '/' + b + '</b></span>'; }).join('');
+  m.innerHTML = '<div class="stick"><div class="card head" id="head"></div><div class="wlegs">' + leg + '</div></div>' +
+    (!cntReady ? '<div class="notice">기록을 불러오는 중이에요…</div>' :
+    '<div class="form3"><h2 class="ftitle">' + (r ? r.y + '년 ' + r.m + '월 ' : '') + '저장품 재고조사</h2><div class="fcols">' +
+    cols.map((c, ci) => '<table class="ftab"><thead><tr><th>NO</th><th>품목</th><th>재고량</th></tr></thead><tbody>' + c.map((x, k) => formRow(x, ci * per + k + 1)).join('') + '</tbody></table>').join('') + '</div>' +
+    '<p class="hint">· 품목 칸 색이 창고예요 (위 색 표시). 재고량 칸을 누르면 ' + (TOUCH ? '숫자판이 떠요 · \'확인 · 다음\'으로 다음 품목' : '바로 적을 수 있어요 · Enter 로 다음 품목') + '.<br>· 칸을 비우면 \'안 셈\'으로 돌아가요.</p></div>') +
+    '<button class="btn ghost" data-go="wh">창고별로 세기 (예전 화면)</button><button class="btn" data-finish="1">객실 조사 다 했어요</button>';
+  drawHead();
+}
+function curList() { return part === '객실' ? (screen === 'form' ? live('객실') : live('객실').filter(x => inWh(x, wh))) : live(part); }
 function countV(m) {
   const L = curList(); const shown = L.filter(x => filter === 'all' || !has(x.id));
   let rows = '';
@@ -224,6 +249,7 @@ function drawItem(id) {
   const el = document.getElementById('it-' + id); if (!el) return;
   const x = items.filter(i => i.id === id)[0]; if (!x) return;
   const a = document.activeElement, focused = !!(a && a.matches && a.matches('input.qty') && a.dataset.id === id);   // 타자 중인 칸만 그대로 둠
+  if (el.classList.contains('fi')) { if (focused) { el.classList.toggle('has', valOf(id) !== ''); drawHead(); return; } el.outerHTML = formRow(x, +el.dataset.n); drawHead(); drawLeg(); return; }
   if (focused) { el.classList.toggle('has', valOf(id) !== ''); el.querySelector('.state').innerHTML = itemState(id); return; }
   el.outerHTML = itemV(x);
 }
@@ -269,12 +295,12 @@ function padDone(next) {
   if (v === '') { if (had) setDraft(id, null); }   // 비우고 확인 → 안 셈
   else setDraft(id, +v);
   pad = null;
-  if (next) { const L = [...document.querySelectorAll('.item')].map(e => e.id.slice(3)); const k = L.indexOf(id); if (L[k + 1]) { openPad(L[k + 1]); return; } toast('마지막 품목이에요'); }
+  if (next) { const L = [...document.querySelectorAll('.item, .fi')].map(e => e.id.slice(3)); const k = L.indexOf(id); if (L[k + 1]) { openPad(L[k + 1]); return; } toast('마지막 품목이에요'); }
   drawDlg();
 }
 function drawPad(el) {
   const x = items.filter(i => i.id === pad.id)[0] || { name: '', unit: '' };
-  const L = [...document.querySelectorAll('.item')]; const last = L.length && L[L.length - 1].id === 'it-' + pad.id;
+  const L = [...document.querySelectorAll('.item, .fi')]; const last = L.length && L[L.length - 1].id === 'it-' + pad.id;
   const key = (k, t, c) => '<button class="pk' + (c ? ' ' + c : '') + '" data-pk="' + k + '">' + t + '</button>';
   el.className = 'on';
   el.innerHTML = '<div class="dlg pad"><div class="pad-nm">' + esc(x.name) + '</div>' +
@@ -379,7 +405,7 @@ document.addEventListener('click', e => {
   if (d.part) {
     const n = ($('#nm') || {}).value; if (n !== undefined) name = n.trim().slice(0, 20);
     if (!name) { toast('이름을 먼저 적어 주세요'); $('#nm').focus(); return; }
-    lsSet('inv_name', name); part = d.part; filter = 'all'; screen = part === '객실' ? 'wh' : 'count'; update(); window.scrollTo(0, 0); return;
+    lsSet('inv_name', name); part = d.part; filter = 'all'; screen = part === '객실' ? 'form' : 'count'; update(); window.scrollTo(0, 0); return;
   }
   if (d.go) { flushAll(); screen = d.go; filter = 'all'; if (d.go === 'home') part = null; update(); window.scrollTo(0, 0); return; }
   if (d.wh !== undefined) { wh = d.wh; screen = 'count'; filter = 'all'; render(); window.scrollTo(0, 0); return; }
@@ -445,7 +471,7 @@ const REP = setupRepairs({
   redraw: () => { if (typing()) { renderLater = true; return; } const y = window.scrollY; render(); window.scrollTo(0, y); }
 });
 const ADM = setupAdmin({ fromHub,
-  S, esc, toast, report, seoulDate, latest, sortItems, WAREHOUSES,
+  S, esc, toast, report, seoulDate, latest, sortItems, WAREHOUSES, WH_COLOR,
   items: () => items, rounds: () => rounds, user: () => user, canEdit: () => !!(user && isAdm),
   who: () => (ADMINS.filter(a => user && a.uid === user.uid)[0] || {}).label || '',
   redraw: () => { if ((mode === 'admin' && isAdm) || (mode === 'worker' && screen === 'sv')) { if (typing()) { renderLater = true; return; } const y = window.scrollY; render(); window.scrollTo(0, y); } },

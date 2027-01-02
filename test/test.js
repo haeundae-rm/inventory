@@ -68,6 +68,15 @@ const text = p => p.evaluate(() => document.body.innerText);
   await hm.click('[data-part="객실"]');
   ok(await waitFor(hm, () => /이름을 먼저/.test(document.getElementById('toast').textContent)), '이름 없으면 막힘');
   await hm.fill('#nm', '홍길순'); await hm.click('[data-part="객실"]');
+  // 1/2: 객실 = 예전 '저장품 재고조사' 양식 화면이 먼저 (품목 칸 색 = 창고, 양식에 바로 적기)
+  ok(await waitFor(hm, () => document.querySelectorAll('.form3 tr.fi').length > 50), '📋 객실 첫 화면 = 저장품 재고조사 양식 (' + await hm.evaluate(() => document.querySelectorAll('.form3 tr.fi').length) + '줄)');
+  ok(await hm.evaluate(() => { const c = [...document.querySelectorAll('.form3 td.fn')].map(td => getComputedStyle(td).backgroundColor); return new Set(c).size >= 2; }), '📋 품목 칸 색이 창고마다 다름');
+  { const fid = await hm.evaluate(() => document.querySelector('.form3 tr.fi').id.slice(3));
+    await hm.fill('#it-' + fid + ' input.fq', '7'); await hm.press('#it-' + fid + ' input.fq', 'Enter');
+    ok(await waitFor(hm, id => { const c = [...(window.__DB ? [] : [])]; return document.querySelector('#it-' + id).classList.contains('has'); }, fid, 4000), '📋 양식 재고량 칸에 바로 적기 → 칸이 초록'); 
+    await hm.fill('#it-' + fid + ' input.fq', ''); await hm.press('#it-' + fid + ' input.fq', 'Tab'); await hm.waitForTimeout(1200); }
+  await shot(hm, 'w1b_form');
+  await hm.click('[data-go="wh"]');
   ok(await waitFor(hm, () => document.querySelectorAll('[data-wh]').length === 4), '창고 4곳 (기타 없음)');
   const t1 = await text(hm);
   ok(!/생수/.test(t1), '생수 없음');
