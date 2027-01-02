@@ -183,7 +183,7 @@ const text = p => p.evaluate(() => document.body.innerText);
     if (INB[i]) { const c = adm.locator('input[data-k=inb]').nth(i); await c.fill(String(INB[i])); await c.press('Tab'); }
   }
   await adm.evaluate(() => document.activeElement.blur()); await sleep(1500);
-  const outs = await adm.evaluate(() => [...document.querySelectorAll('table.t tbody tr')].map(tr => tr.children[5].textContent.trim()));
+  const outs = await adm.evaluate(() => [...document.querySelectorAll('table.t tbody tr')].map(tr => { const i = tr.children[5].querySelector('input'); return i ? i.value : tr.children[5].textContent.trim(); }));
   ok(outs[0] === '29' && outs[1] === '19', '출고 자동: 엠케어 스킨 29 · 로션 19 (엑셀과 같음)');
   ok(outs[23] === '7', '사우나탕의자 출고 7 (엑셀에서 빠졌던 출고)');
   ok(outs[29] === '3', '헤어드라이기 출고 3 (엑셀에서 빠졌던 출고)');
@@ -193,6 +193,9 @@ const text = p => p.evaluate(() => document.body.innerText);
   { const c = adm.locator('input[data-k=sq]').nth(31); await c.fill(''); await c.press('Tab'); await sleep(800); }
   ok(await adm.evaluate(() => window.__invAdm._test.settleRows(window.__invAdm._test.round())[31].q === undefined), '칸 비우면 \'안 셈\'으로 돌아감');
   ok(outs[18] === '190' && outs[19] === '180', '거품타올 남 190 · 여 180');
+  { const c = adm.locator('input[data-k=sout]').nth(23); await c.fill('5'); await c.press('Tab'); await sleep(800);
+    const r = await adm.evaluate(() => { const o = window.__invAdm._test.settleRows(window.__invAdm._test.round())[23]; return [o.out, o.q, o.c.v + o.b.v]; });
+    ok(r[0] === 5 && r[1] === r[2] - 5, '당월출고 직접 고치기 → 재고 = 이월 + 입고 − 출고 (' + r.join('/') + ')'); }
   await shot(adm, 'a3_settle');
   let dl = adm.waitForEvent('download'); await adm.click('[data-xls=settle]'); dl = await dl;
   const f1 = path.join(OUT, dl.suggestedFilename()); await dl.saveAs(f1);
